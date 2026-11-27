@@ -1,0 +1,44 @@
+# เทียบ OpenThai OCR Text รุ่นต่าง ๆ (2.0 ที่ใช้ตอนนี้ / 2.2) และ backend (onnxruntime / OpenVINO) บน CPU
+# ข้อมูลสมมติทั้งหมด  ผลอยู่ในหน้าสรุปของการรัน
+name: Benchmark OCR Text versions
+on:
+  workflow_dispatch:
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {rev: v2.0.0, backend: onnxruntime, dewarp: "0"}
+          - {rev: v2.2.1, backend: onnxruntime, dewarp: "0"}
+          - {rev: v2.2.1, backend: openvino, dewarp: "0"}
+          - {rev: v2.2.1, backend: onnxruntime, dewarp: "1"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-thai-tlwg
+      - name: Install
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt rapidfuzz huggingface_hub openvino
+          lscpu | grep -E "Model name|^CPU\(s\)|Flags" | cut -c1-200
+      - name: Download model ${{ matrix.rev }}
+        env:
+          REV: ${{ matrix.rev }}
+        run: |
+          python -c "import os; from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision=os.environ['REV'], local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
+          ls -la model
+          if [ "${{ matrix.dewarp }}" = "1" ]; then python -c "from huggingface_hub import hf_hub_download as h; h('PaddlePaddle/UVDoc_onnx','inference.onnx',local_dir='model/dewarp')"; ls -la model/dewarp; fi
+      - name: Benchmark
+        env:
+          PYTHONIOENCODING: utf-8
+          OCR_BACKEND: ${{ matrix.backend }}
+          OCR_DEWARP: ${{ matrix.dewarp }}
+          OCR_LABEL: "Text ${{ matrix.rev }} ${{ matrix.backend }}${{ matrix.dewarp == '1' && ' +dewarp' || '' }}"
+        run: |
+          python bench/akson_vs_openthai.py --model model --out bench_out --engines openthai
+          python bench/markdown_vs_openthai.py --model model --out bench_md --engines openthai

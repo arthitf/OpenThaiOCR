@@ -195,10 +195,21 @@ class OpenThai:
     name = "OpenThai2.0-OCR-Text (ที่ใช้อยู่)"
 
     def __init__(self, mdir):
-        import ocr_core
-        ocr_core.init_worker(str(mdir), threads=4, lang="th")
-        self.e = ocr_core._OCR
-        print("OpenThai LineOCR methods:", [m for m in dir(self.e) if not m.startswith("_")], flush=True)
+        # ตั้งค่าผ่าน env: OCR_BACKEND=onnxruntime|openvino, OCR_DEWARP=1, OCR_LABEL=ชื่อที่แสดง
+        import inspect
+        mdir = str(Path(mdir).resolve())
+        if mdir not in sys.path:
+            sys.path.insert(0, mdir)
+        from runtime.line_engine import LineOCR
+        backend = os.environ.get("OCR_BACKEND", "onnxruntime")
+        kw = {"threads": int(os.environ.get("OCR_THREADS", "4"))}
+        kw["runtime"] = {"backend": "onnxruntime", "precision": "fp32"} if backend == "onnxruntime" else {"backend": backend}
+        if os.environ.get("OCR_DEWARP") == "1":
+            kw["pre"] = {"dewarp": True}
+        print("LineOCR signature:", inspect.signature(LineOCR.__init__), "kw:", kw, flush=True)
+        self.e = LineOCR(mdir, **kw)
+        self.name = os.environ.get("OCR_LABEL", self.name)
+        print("OpenThai LineOCR backend:", getattr(self.e, "backend", "?"), flush=True)
 
     def page(self, im: Image.Image) -> str:
         r = self.e.read(im.convert("RGB"))

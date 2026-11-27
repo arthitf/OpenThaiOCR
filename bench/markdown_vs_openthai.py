@@ -212,7 +212,7 @@ class OpenThaiTables(B.OpenThai):
 
 
 class MarkdownVLM:
-    name = "OpenThai2.1-OCR-Markdown (0.63B, CPU)"
+    name = os.environ.get("MD_LABEL", "OpenThai OCR Markdown (0.6B, CPU)")
 
     def __init__(self, mdir):
         import torch
@@ -258,6 +258,7 @@ def main():
     ap.add_argument("--md", default="md_model")
     ap.add_argument("--out", default="bench_md")
     ap.add_argument("--text-pages", type=int, default=1, help="จำนวนหน้าข้อความต่อสภาพภาพ")
+    ap.add_argument("--engines", default="openthai,md21")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "samples").mkdir(parents=True, exist_ok=True)
@@ -283,6 +284,8 @@ def main():
 
     engines = []
     for key, mk in (("openthai", lambda: OpenThaiTables(a.model)), ("md21", lambda: MarkdownVLM(a.md))):
+        if key not in a.engines.split(","):
+            continue
         t0 = time.time()
         try:
             engines.append((key, mk()))
