@@ -35,7 +35,7 @@ jobs:
       - name: Download models
         shell: bash
         run: |
-          python -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.0-OCR-Text', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
+          python -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision='v2.2.1', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
           python -c "import aksonocr_lite; aksonocr_lite.load(device='cpu', tables=False); print('akson weights ok')"
       - name: Benchmark
         shell: bash

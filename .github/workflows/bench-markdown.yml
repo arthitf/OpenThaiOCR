@@ -27,7 +27,7 @@ jobs:
         env:
           MD_REPO: ${{ inputs.md_repo }}
         run: |
-          python -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.0-OCR-Text', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
+          python -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision='v2.2.1', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
           python -c "import os; from huggingface_hub import snapshot_download as s; s(os.environ['MD_REPO'], local_dir='md_model', ignore_patterns=['dflash2/*','reference/*','assets/*','tests/*','*.gguf'])"
           du -sh md_model
       - name: Benchmark

@@ -32,9 +32,9 @@ echo "[2/4] ติดตั้งไลบรารี..."
 "$VPY" -m pip install -r requirements.txt --quiet
 
 # ---- 3) โมเดล
-echo "[3/4] โหลดโมเดล iapp/OpenThai2.0-OCR-Text..."
-if [ ! -f model/rec.onnx ]; then
-  "$VPY" -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.0-OCR-Text', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
+echo "[3/4] โหลดโมเดล iapp/OpenThai2.2-OCR-Text v2.2.1..."
+if [ ! -f model/rec2.onnx ]; then
+  "$VPY" -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision='v2.2.1', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS']); from huggingface_hub import hf_hub_download as h; h('PaddlePaddle/UVDoc_onnx', 'inference.onnx', local_dir='model/dewarp')"
 fi
 [ -f model/runtime/line_engine.py ] || { echo "[ผิดพลาด] โหลดโมเดลไม่ครบ ลบโฟลเดอร์ model แล้วรันใหม่"; exit 1; }
 
@@ -46,6 +46,7 @@ echo "[4/4] กำลังสร้างโปรแกรม..."
   --paths model \
   --hidden-import runtime.line_engine \
   --hidden-import runtime.thai_norm \
+  --hidden-import runtime.dewarp \
   --hidden-import onnxruntime \
   --hidden-import thai_tables --hidden-import pdf_ops --hidden-import pdf_editor \
   --hidden-import thai_wordseg --hidden-import wordseg_latte --hidden-import wordseg_tab \
@@ -55,7 +56,7 @@ echo "[4/4] กำลังสร้างโปรแกรม..."
   --collect-all tkinterdnd2 \
   --collect-data rapidocr --collect-submodules rapidocr \
   --exclude-module paddle --exclude-module tensorrt --exclude-module MNN \
-  --exclude-module openvino --exclude-module torch --exclude-module matplotlib \
+  --collect-all openvino --exclude-module torch --exclude-module matplotlib \
   --exclude-module pandas --exclude-module scipy --exclude-module IPython \
   --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide6 \
   --add-data "model/det.onnx:model" \
@@ -64,6 +65,11 @@ echo "[4/4] กำลังสร้างโปรแกรม..."
   --add-data "model/rec_dict.txt:model" \
   --add-data "model/config.json:model" \
   --add-data "model/NOTICE:model" \
+  --add-data "model/rec2.onnx:model" \
+  --add-data "model/judge9.onnx:model" \
+  --add-data "model/README.md:model" \
+  --add-data "model/dewarp/dewarp_mask.onnx:model/dewarp" \
+  --add-data "model/dewarp/inference.onnx:model/dewarp" \
   app.py
 
 cp README_TH.txt dist/OpenThaiOCR/ 2>/dev/null || true

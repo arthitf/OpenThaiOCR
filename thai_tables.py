@@ -74,6 +74,24 @@ def _cluster(positions: np.ndarray, gap: int = 4) -> list[float]:
     return out
 
 
+def _dedupe(pos: list[float]) -> list[float]:
+    """ตัดเส้นซ้ำที่อยู่ชิดกันเกินไป (เส้นเอียงในภาพถ่ายถูกนับ 2 ครั้ง หรือขอบที่เติมให้ซ้อนกับเส้นจริง)
+    เกณฑ์: ห่างกันน้อยกว่า 1/3 ของระยะห่างระหว่างเส้นตามปกติ (มัธยฐาน) และไม่เกิน 30 px — เก็บเส้นนอกสุดไว้"""
+    if len(pos) < 3:
+        return pos
+    pos = sorted(pos)
+    gaps = np.diff(pos)
+    lim = min(30.0, max(10.0, float(np.median(gaps)) / 3))
+    out = [pos[0]]
+    for p in pos[1:]:
+        if p - out[-1] < lim:
+            if p == pos[-1]:
+                out[-1] = p  # เส้นขอบขวา/ล่างสุด: ใช้ตัวนอกสุด
+            continue
+        out.append(p)
+    return out
+
+
 def _box(ln):
     xs = [p[0] for p in ln["box"]]
     ys = [p[1] for p in ln["box"]]
@@ -99,11 +117,57 @@ def _line_positions(m: np.ndarray, span: int, axis: int) -> list[float]:
     return _cluster(np.array(sorted(pos)), gap=12) if pos else []
 
 
+def _skew_angle(arr) -> float:
+    """มุมเอียงของภาพ (องศา) จากเส้นแนวนอนยาว ๆ เช่นเส้นตาราง — ภาพถ่ายมักเอียง 1-3 องศา"""
+    import cv2
+
+    H, W = arr.shape[:2]
+    bw = cv2.adaptiveThreshold(255 - arr, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 15, -2)
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(25, W // 60), 1))
+    horiz = cv2.dilate(cv2.erode(bw, k), k)
+    horiz = cv2.dilate(horiz, np.ones((5, 1), np.uint8))  # ให้เส้นเอียงที่ขาดเป็นขั้นบันไดต่อกัน
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(horiz, connectivity=8)
+    angles, weights = [], []
+    for i in range(1, n):
+        w = stats[i, cv2.CC_STAT_WIDTH]
+        h = stats[i, cv2.CC_STAT_HEIGHT]
+        if w < W * 0.2 or h > w * 0.08:
+            continue
+        x0, y0 = stats[i, cv2.CC_STAT_LEFT], stats[i, cv2.CC_STAT_TOP]
+        ys, xs = np.nonzero(lab[y0:y0 + h, x0:x0 + w] == i)
+        if len(xs) < 50:
+            continue
+        slope = np.polyfit(xs.astype(float), ys.astype(float), 1)[0]
+        angles.append(np.degrees(np.arctan(slope)))
+        weights.append(w)
+    if len(angles) < 2:
+        return 0.0
+    order = np.argsort(angles)
+    a, wts = np.array(angles)[order], np.array(weights, float)[order]
+    return float(a[np.searchsorted(np.cumsum(wts), wts.sum() / 2)])  # มัธยฐานถ่วงด้วยความยาวเส้น
+
+
 def detect_grids(img) -> list[dict]:
-    """คืน [{"bbox": (x0,y0,x1,y1), "xs": [...], "ys": [...]}] พิกัดพิกเซล"""
+    """คืน [{"bbox": (x0,y0,x1,y1), "xs": [...], "ys": [...], "M": affine|None}] พิกัดพิกเซล
+    ถ้าภาพเอียง จะหมุนภาพให้ตรงก่อนหาเส้น และคืน M (เมทริกซ์แปลงพิกัดภาพเดิม -> ภาพที่หมุนแล้ว)"""
     import cv2
 
     arr = np.asarray(img.convert("L")) if hasattr(img, "convert") else img
+    ang = _skew_angle(arr)
+    if 0.15 <= abs(ang) <= 8:
+        h0, w0 = arr.shape[:2]
+        M = cv2.getRotationMatrix2D((w0 / 2, h0 / 2), ang, 1.0)
+        arr = cv2.warpAffine(arr, M, (w0, h0), flags=cv2.INTER_LINEAR, borderValue=255)
+        grids = _detect_grids(arr)
+        for g in grids:
+            g["M"] = M
+        return grids
+    return _detect_grids(arr)
+
+
+def _detect_grids(arr) -> list[dict]:
+    import cv2
+
     H, W = arr.shape[:2]
     bw = cv2.adaptiveThreshold(255 - arr, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 15, -2)
     hk = cv2.getStructuringElement(cv2.MORPH_RECT, (max(25, W // 35), 1))
@@ -133,6 +197,7 @@ def detect_grids(img) -> list[dict]:
             ys = [float(y)] + ys
         if ys[-1] < y + h - 8:
             ys = ys + [float(y + h)]
+        xs, ys = _dedupe(xs), _dedupe(ys)
         if len(ys) < 3:
             continue  # กรอบสี่เหลี่ยม/แถวเดียว ไม่ใช่ตาราง
         edges = (x <= 6) + (y <= 6) + (x + w >= W - 6) + (y + h >= H - 6)
@@ -246,12 +311,23 @@ def fill_grid(grid: dict, lines: list[dict], page_w: float) -> tuple[list[list[s
 
 
 # ---------------------------------------------------------------- สร้าง blocks ของหน้า
+def _transform(lines, M):
+    """แปลงกรอบบรรทัด OCR ไปอยู่ในพิกัดภาพที่หมุนตรงแล้ว (ใช้เทียบกับเส้นตาราง)"""
+    out = []
+    for ln in lines:
+        pts = np.asarray(ln["box"], float).reshape(-1, 2)
+        p = pts @ M[:, :2].T + M[:, 2]
+        out.append({**ln, "box": p.tolist()})
+    return out
+
+
 def blocks_from_ocr(img, lines: list[dict]) -> list[dict]:
     """ภาพสแกน: หาตาราง + ข้อความนอกตาราง"""
     W = img.size[0] if hasattr(img, "size") else img.shape[1]
     blocks, used = [], set()
     for g in detect_grids(img):
-        rows, idx = fill_grid(g, lines, W)
+        M = g.get("M")
+        rows, idx = fill_grid(g, _transform(lines, M) if M is not None else lines, W)
         if rows and (len(rows) >= 2 or (rows and len(rows[0]) >= 2)):
             blocks.append({"type": "table", "rows": rows, "y": g["bbox"][1], "bbox": list(g["bbox"])})
             used |= idx

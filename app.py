@@ -23,7 +23,7 @@ def main():
     import ocr_core
 
     APP = "OpenThai OCR"
-    VERSION = "1.6.0"
+    VERSION = "1.7.0"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
@@ -280,6 +280,11 @@ def main():
                     text="แก้ช่องว่างที่ OCR ใส่ผิดกลางคำ (ภาษาไทย ใช้ตัวตัดคำ เช่น \"โรงพ ยาบาล\" → \"โรงพยาบาล\")"
                     ).pack(anchor="w", padx=8, pady=(0, 2))
     v_fixsp.trace_add("write", lambda *_: ocr_core.set_fix_spaces(v_fixsp.get()))
+    v_dewarp = tk.BooleanVar(value=False)
+    ttk.Checkbutton(f_adv, variable=v_dewarp,
+                    text="แก้ภาพกระดาษงอ/เอียง (ภาพถ่ายจากมือถือ ช้าลงราว 3 เท่า — สแกนและ PDF ไม่ต้องเปิด)"
+                    ).pack(anchor="w", padx=8, pady=(0, 2))
+    v_dewarp.trace_add("write", lambda *_: ocr_core.set_dewarp(v_dewarp.get()))
     v_textlayer = tk.BooleanVar(value=True)
     ttk.Checkbutton(f_adv, variable=v_textlayer,
                     text="ถ้าหน้าใน PDF มีข้อความอยู่แล้ว (ไม่ใช่ภาพสแกน) ใช้ข้อความเดิม ไม่ต้อง OCR"
@@ -724,6 +729,41 @@ def selftest(out_path: str) -> int:
             hit = w in r["text"].replace(" ", "")
             ok &= hit
             report.append(f"{'OK ' if hit else 'MISS'} {w}")
+        md = ocr_core.model_dir()
+        files = {f: (md / f).exists() for f in ("rec2.onnx", "judge9.onnx", "dewarp/dewarp_mask.onnx",
+                                                 "dewarp/inference.onnx")}
+        ok &= all(files.values())
+        report.append(f"{'OK ' if all(files.values()) else 'MISS'} model files {files}")
+        report.append(f"INFO backend={ocr_core.OCR_BACKEND_USED}")
+        # ตารางในภาพเอียง 1.5 องศา (เหมือนภาพถ่าย) ต้องได้ตารางเดียว 4 แถว
+        import thai_tables
+        cells = [["รายการ", "จำนวน", "บาท"], ["ตรวจรักษา", "2", "500.00"],
+                 ["ทำแผล", "1", "180.00"], ["ฉีดวัคซีน", "3", "960.50"]]
+        timg = Image.new("RGB", (1300, 520), "white")
+        d = ImageDraw.Draw(timg)
+        xs, ys = [100, 500, 800, 1150], [60 + 100 * i for i in range(5)]
+        for y in ys:
+            d.line([(xs[0], y), (xs[-1], y)], fill="black", width=3)
+        for x in xs:
+            d.line([(x, ys[0]), (x, ys[-1])], fill="black", width=3)
+        for r_i, row in enumerate(cells):
+            for c_i, t in enumerate(row):
+                d.text((xs[c_i] + 20, ys[r_i] + 22), t, fill="black", font=tfont or ImageFont.load_default())
+        timg = timg.rotate(1.5, resample=Image.BICUBIC, expand=True, fillcolor="white")
+        tr = ocr_core.ocr_image(timg, lang="th")
+        blocks = thai_tables.blocks_from_ocr(timg, tr["lines"])
+        trows = [b["rows"] for b in blocks if b["type"] == "table"]
+        hit = len(trows) == 1 and len(trows[0]) == 4 and "960.50" in trows[0][3][2].replace(" ", "")
+        ok &= hit
+        report.append(f"{'OK ' if hit else 'MISS'} skewed table {trows}")
+        # แก้ภาพงอ (dewarp) ต้องโหลดและอ่านได้
+        ocr_core.set_dewarp(True)
+        eng = ocr_core._engine("th")
+        r, _ = ocr_core._read(eng, img, allow_dewarp=True)
+        hit = eng.dewarper is not None and "ทดสอบ" in r["text"].replace(" ", "")
+        ocr_core.set_dewarp(False)
+        ok &= hit
+        report.append(f"{'OK ' if hit else 'MISS'} dewarp read: {r['text']!r}")
     except Exception as e:  # noqa: BLE001
         ok = False
         report.append(f"ERROR th {type(e).__name__}: {e}\n{traceback.format_exc()}")

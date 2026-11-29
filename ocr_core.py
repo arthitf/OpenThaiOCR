@@ -192,9 +192,50 @@ def _join_rows(lines: list[dict]) -> str:
     return "\n".join(" ".join(t for _x, t in sorted(r[2])) for r in rows)
 
 
-def init_worker(mdir: str, threads: int = 1, lang: str = "th"):
+_DEWARP = False      # แก้ภาพกระดาษงอ/เอียงจากมือถือก่อนอ่าน (ช้าลงราว 3 เท่า)
+_BACKEND = "auto"    # auto = OpenVINO (เร็วกว่า) ถ้าใช้ไม่ได้ใช้ onnxruntime
+_OCR_KEY = None      # (mdir, dewarp) ของ engine ไทยที่โหลดอยู่
+OCR_BACKEND_USED = ""
+
+
+def set_dewarp(on: bool):
+    global _DEWARP
+    _DEWARP = bool(on)
+
+
+def dewarp_available() -> bool:
+    d = model_dir() / "dewarp"
+    return (d / "dewarp_mask.onnx").exists() and (d / "inference.onnx").exists()
+
+
+def _make_line_ocr(LineOCR, mdir: str, threads: int, dewarp: bool):
+    """สร้าง engine ไทย: ลอง OpenVINO ก่อน (เร็วกว่าราว 1.6 เท่าบน CPU) ถ้าพังใช้ onnxruntime"""
+    global OCR_BACKEND_USED
+    pre = {"dewarp": bool(dewarp and dewarp_available())}
+    order = ["openvino", "onnxruntime"] if _BACKEND in ("auto", "openvino") else ["onnxruntime"]
+    forced = os.environ.get("OPENTHAIOCR_BACKEND")
+    if forced in ("openvino", "onnxruntime"):
+        order = [forced] + [b for b in order if b != forced]
+    err = None
+    for be in order:
+        rt = {"backend": "openvino"} if be == "openvino" else {"backend": "onnxruntime", "precision": "fp32"}
+        try:
+            eng = LineOCR(mdir, threads=threads, runtime=rt, pre=pre)
+            if getattr(eng, "backend", be) != be:
+                continue  # ไม่มีแพ็กเกจ openvino -> ลองตัวถัดไป
+            eng.read(Image.new("RGB", (64, 32), "white"))  # ทดสอบว่ารันได้จริงบนเครื่องนี้
+            OCR_BACKEND_USED = be
+            return eng
+        except Exception as e:  # noqa: BLE001
+            err = e
+    raise RuntimeError(f"โหลดโมเดล OCR ไม่ได้: {err}")
+
+
+def init_worker(mdir: str, threads: int = 1, lang: str = "th", dewarp: bool | None = None):
     """โหลดโมเดลครั้งเดียวต่อ process"""
-    global _OCR
+    global _OCR, _OCR_KEY
+    if dewarp is None:
+        dewarp = _DEWARP
     if lang == "latin":
         if not lang_available("latin"):
             raise FileNotFoundError("ไม่พบโมเดลภาษาละติน (แพ็กเกจ rapidocr)")
@@ -204,15 +245,15 @@ def init_worker(mdir: str, threads: int = 1, lang: str = "th"):
         sys.path.insert(0, mdir)  # ให้ import แพ็กเกจ runtime/ ที่มากับโมเดลได้
     from runtime.line_engine import LineOCR  # noqa: E402
 
-    _OCR = LineOCR(mdir, threads=threads,
-                   runtime={"backend": "onnxruntime", "precision": "fp32"})
+    _OCR = _make_line_ocr(LineOCR, mdir, threads, dewarp)
+    _OCR_KEY = (mdir, bool(dewarp))
     _ENGINES["th"] = _OCR
 
 
 def _engine(lang: str):
-    if lang == "th" and _OCR is not None:
+    if lang == "th" and _OCR is not None and (_OCR_KEY is None or _OCR_KEY[1] == _DEWARP):
         return _OCR
-    e = _ENGINES.get(lang)
+    e = _ENGINES.get(lang) if lang != "th" else None
     if e is None:
         init_worker(str(model_dir()), threads=max(1, min(4, os.cpu_count() or 1)), lang=lang)
         e = _ENGINES.get(lang) if lang != "th" else _OCR
@@ -261,7 +302,7 @@ def ocr_page(job: dict) -> dict:
             res["dpi"] = dpi
             res["size"] = img.size
         with _LOCK:
-            r = _engine(job.get("lang", "th")).read(img)
+            r, img = _read(_engine(job.get("lang", "th")), img, allow_dewarp=job["kind"] != "pdf", res=res)
         res["text"] = r.get("text", "")
         res["lines"] = [{"text": ln["text"], "confidence": float(ln.get("confidence", 0)),
                          "box": ln["box"]} for ln in r.get("lines", []) if ln.get("text")]
@@ -270,6 +311,29 @@ def ocr_page(job: dict) -> dict:
     except Exception as e:  # noqa: BLE001
         res["error"] = f"{type(e).__name__}: {e}"
     return res
+
+
+def _read(eng, img: Image.Image, allow_dewarp: bool = False, res: dict | None = None):
+    """อ่านภาพ 1 หน้า ถ้าเปิดแก้ภาพงอ (และเป็นไฟล์ภาพ) จะคลี่ภาพก่อน แล้วใช้ภาพที่คลี่แล้วต่อทั้งหมด
+    (ตำแหน่งบรรทัด/ตาราง/ชั้นข้อความใน PDF อ้างอิงภาพเดียวกัน) คืน (ผล OCR, ภาพที่ใช้จริง)"""
+    dw = getattr(eng, "dewarper", None)
+    if dw is None:
+        return eng.read(img), img
+    eng.dewarper = None  # ไม่ให้ engine คลี่ซ้ำ / ไม่คลี่หน้า PDF และภาพจากคลิปบอร์ด
+    try:
+        if allow_dewarp:
+            import numpy as np
+            out, info = dw(np.ascontiguousarray(np.asarray(img.convert("RGB"))[:, :, ::-1]))
+            if info.get("applied"):
+                img = Image.fromarray(np.ascontiguousarray(out[:, :, ::-1]))
+                if res is not None:
+                    buf = io.BytesIO()
+                    img.save(buf, "JPEG", quality=88)
+                    res["dewarped_jpg"] = buf.getvalue()
+                    res["size"] = img.size
+        return eng.read(img), img
+    finally:
+        eng.dewarper = dw
 
 
 def _tables():
@@ -374,6 +438,8 @@ def build_searchable_doc(src: Path, kind: str, pages: list[dict], fontfile: str)
         doc = pymupdf.open()
         for pr in pages:
             img, dpi = _load_image_frame(str(src), pr["index"])
+            if pr.get("dewarped_jpg"):  # ใช้ภาพที่คลี่แล้ว ให้ชั้นข้อความตรงกับภาพ
+                img = Image.open(io.BytesIO(pr["dewarped_jpg"])).convert("RGB")
             w, h = img.size
             scale = 72.0 / dpi
             page = doc.new_page(width=w * scale, height=h * scale)
@@ -678,7 +744,8 @@ def run_batch(files: list[Path], out_mode: str, out_dir: Path | None, formats: s
                 _OCR = engine_factory()
             else:
                 _ENGINES[lang] = engine_factory()
-        elif (lang == "th" and _OCR is None) or (lang != "th" and lang not in _ENGINES):
+        elif (lang == "th" and (_OCR is None or (_OCR_KEY is not None and _OCR_KEY != (mdir, _DEWARP)))) \
+                or (lang != "th" and lang not in _ENGINES):
             init_worker(mdir, threads=max(1, min(4, os.cpu_count() or 1)), lang=lang)
         for j in jobs:
             if stop_flag():
@@ -688,7 +755,7 @@ def run_batch(files: list[Path], out_mode: str, out_dir: Path | None, formats: s
             progress(done, total)
     else:
         with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
-                                 initargs=(mdir, 1, lang)) as ex:
+                                 initargs=(mdir, 1, lang, _DEWARP)) as ex:
             futs = [ex.submit(ocr_page, j) for j in jobs]
             try:
                 for fu in as_completed(futs):
@@ -755,7 +822,7 @@ def _jobs_for(formats, dest, stem, title, pages, n_tab, fontfile, pdf_fn):
 def ocr_image(img: Image.Image, lang: str | None = None) -> dict:
     """อ่านภาพ PIL 1 ภาพใน process หลัก (ใช้กับภาพหน้าจอที่วางจากคลิปบอร์ด)"""
     with _LOCK:
-        r = _engine(lang or _LANG).read(img.convert("RGB"))
+        r, _ = _read(_engine(lang or _LANG), img.convert("RGB"))
     res = {"index": 0, "source": "ocr", "text": r.get("text", ""), "error": None,
            "lines": [{"text": ln["text"], "confidence": float(ln.get("confidence", 0)),
                       "box": ln["box"]} for ln in r.get("lines", []) if ln.get("text")]}

@@ -34,11 +34,11 @@ echo [2/4] ติดตั้งไลบรารี (ครั้งแรก�
 "%VPY%" -m pip install --upgrade pip --quiet || goto :fail
 "%VPY%" -m pip install -r requirements.txt --quiet || goto :fail
 
-rem ---- 3) โหลดโมเดลจาก Hugging Face (ประมาณ 5 MB)
+rem ---- 3) โหลดโมเดลจาก Hugging Face (ประมาณ 45 MB)
 echo.
-echo [3/4] โหลดโมเดล iapp/OpenThai2.0-OCR-Text...
-if not exist "model\rec.onnx" (
-  "%VPY%" -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.0-OCR-Text', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])" || goto :fail
+echo [3/4] โหลดโมเดล iapp/OpenThai2.2-OCR-Text v2.2.1...
+if not exist "model\rec2.onnx" (
+  "%VPY%" -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision='v2.2.1', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS']); from huggingface_hub import hf_hub_download as h; h('PaddlePaddle/UVDoc_onnx', 'inference.onnx', local_dir='model/dewarp')" || goto :fail
 ) else (
   echo       มีโมเดลอยู่แล้ว ข้ามขั้นตอนนี้ ^(ลบโฟลเดอร์ model เพื่อโหลดใหม่^)
 )
@@ -58,6 +58,7 @@ echo [4/4] กำลังสร้าง exe...
   --paths model ^
   --hidden-import runtime.line_engine ^
   --hidden-import runtime.thai_norm ^
+  --hidden-import runtime.dewarp ^
   --hidden-import onnxruntime ^
   --hidden-import thai_tables ^
   --hidden-import pdf_ops ^
@@ -73,7 +74,7 @@ echo [4/4] กำลังสร้าง exe...
   --exclude-module paddle ^
   --exclude-module tensorrt ^
   --exclude-module MNN ^
-  --exclude-module openvino ^
+  --collect-all openvino ^
   --exclude-module torch ^
   --exclude-module matplotlib ^
   --exclude-module pandas ^
@@ -88,6 +89,11 @@ echo [4/4] กำลังสร้าง exe...
   --add-data "model\rec_dict.txt;model" ^
   --add-data "model\config.json;model" ^
   --add-data "model\NOTICE;model" ^
+  --add-data "model\rec2.onnx;model" ^
+  --add-data "model\judge9.onnx;model" ^
+  --add-data "model\README.md;model" ^
+  --add-data "model\dewarp\dewarp_mask.onnx;model\dewarp" ^
+  --add-data "model\dewarp\inference.onnx;model\dewarp" ^
   app.py || goto :fail
 
 copy /y "README_TH.txt" "dist\OpenThaiOCR\" >nul 2>&1
