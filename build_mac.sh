@@ -39,6 +39,7 @@ fi
 
 # ---- 4) สร้าง .app
 echo "[4/4] กำลังสร้าง .app..."
+# Mac: ไลบรารี OpenVINO (dylib) แพ็กด้วย PyInstaller ไม่ผ่าน (install_name_tool) จึงตัดออก ใช้ onnxruntime แทน
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \
@@ -56,7 +57,7 @@ echo "[4/4] กำลังสร้าง .app..."
   --collect-all tkinterdnd2 \
   --collect-data rapidocr --collect-submodules rapidocr \
   --exclude-module paddle --exclude-module tensorrt --exclude-module MNN \
-  --collect-all openvino --exclude-module torch --exclude-module matplotlib \
+  --exclude-module openvino --exclude-module torch --exclude-module matplotlib \
   --exclude-module pandas --exclude-module scipy --exclude-module IPython \
   --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide6 \
   --add-data "model/det.onnx:model" \
