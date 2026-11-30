@@ -42,6 +42,9 @@ echo "[4/4] กำลังสร้าง .app..."
 # Mac: OpenVINO 2026.x มี dylib (libtbb/libhwloc) ที่ install_name_tool/codesign แก้ไม่ได้ ทำให้ PyInstaller พัง
 # รุ่น 2025.4.1 แพ็กได้ปกติ จึงล็อกรุ่นนี้เฉพาะ Mac
 "$VPY" -m pip install "openvino==2025.4.1" --quiet
+# libtbbbind (จัดสรรเธรดตาม NUMA ใช้ hwloc) แพ็กไม่ผ่านเช่นกัน TBB ทำงานได้ปกติเมื่อไม่มีไฟล์นี้ -> ลบออก
+OVLIBS=$("$VPY" -c "import openvino, pathlib; print(pathlib.Path(openvino.__file__).parent / 'libs')")
+rm -f "$OVLIBS"/libtbbbind*.dylib "$OVLIBS"/libhwloc*.dylib
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \
