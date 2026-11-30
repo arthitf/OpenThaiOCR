@@ -39,16 +39,9 @@ fi
 
 # ---- 4) สร้าง .app
 echo "[4/4] กำลังสร้าง .app..."
-# Mac: libhwloc.dylib ใน wheel ของ OpenVINO แก้ install name ไม่ได้ (PyInstaller พัง)
-# hwloc ใช้แค่ผ่าน libtbbbind (จัดสรร CPU ตาม NUMA) ซึ่ง TBB ข้ามได้เมื่อไม่มีไฟล์ -> ลบทั้งคู่ก่อนแพ็ก
-OVLIBS=$("$VPY" -c "import openvino, pathlib; print(pathlib.Path(openvino.__file__).parent / 'libs')" 2>/dev/null || true)
-if [ -n "$OVLIBS" ] && [ -d "$OVLIBS" ]; then
-  for f in "$OVLIBS"/*.dylib; do
-    if otool -L "$f" 2>/dev/null | grep -q hwloc; then echo "  uses hwloc: $(basename "$f")"; fi
-  done
-  rm -f "$OVLIBS"/libhwloc*.dylib "$OVLIBS"/libtbbbind*.dylib
-  ls "$OVLIBS"
-fi
+# Mac: OpenVINO 2026.x มี dylib (libtbb/libhwloc) ที่ install_name_tool/codesign แก้ไม่ได้ ทำให้ PyInstaller พัง
+# รุ่น 2025.4.1 แพ็กได้ปกติ จึงล็อกรุ่นนี้เฉพาะ Mac
+"$VPY" -m pip install "openvino==2025.4.1" --quiet
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \
