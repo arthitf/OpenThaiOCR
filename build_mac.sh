@@ -39,7 +39,16 @@ fi
 
 # ---- 4) สร้าง .app
 echo "[4/4] กำลังสร้าง .app..."
-# Mac: ไลบรารี OpenVINO (dylib) แพ็กด้วย PyInstaller ไม่ผ่าน (install_name_tool) จึงตัดออก ใช้ onnxruntime แทน
+# Mac: libhwloc.dylib ใน wheel ของ OpenVINO แก้ install name ไม่ได้ (PyInstaller พัง)
+# hwloc ใช้แค่ผ่าน libtbbbind (จัดสรร CPU ตาม NUMA) ซึ่ง TBB ข้ามได้เมื่อไม่มีไฟล์ -> ลบทั้งคู่ก่อนแพ็ก
+OVLIBS=$("$VPY" -c "import openvino, pathlib; print(pathlib.Path(openvino.__file__).parent / 'libs')" 2>/dev/null || true)
+if [ -n "$OVLIBS" ] && [ -d "$OVLIBS" ]; then
+  for f in "$OVLIBS"/*.dylib; do
+    if otool -L "$f" 2>/dev/null | grep -q hwloc; then echo "  uses hwloc: $(basename "$f")"; fi
+  done
+  rm -f "$OVLIBS"/libhwloc*.dylib "$OVLIBS"/libtbbbind*.dylib
+  ls "$OVLIBS"
+fi
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \
@@ -57,7 +66,7 @@ echo "[4/4] กำลังสร้าง .app..."
   --collect-all tkinterdnd2 \
   --collect-data rapidocr --collect-submodules rapidocr \
   --exclude-module paddle --exclude-module tensorrt --exclude-module MNN \
-  --exclude-module openvino --exclude-module torch --exclude-module matplotlib \
+  --collect-all openvino --exclude-module torch --exclude-module matplotlib \
   --exclude-module pandas --exclude-module scipy --exclude-module IPython \
   --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide6 \
   --add-data "model/det.onnx:model" \
