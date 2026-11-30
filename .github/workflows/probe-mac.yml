@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - shell: bash
+      - shell: bash {0}
         run: |
           python -m pip -q install "${{ matrix.ov }}"
           L=$(python -c "import openvino,pathlib;print(pathlib.Path(openvino.__file__).parent/'libs')")
@@ -20,6 +20,6 @@ jobs:
             n=$(basename "$f")
             cp "$f" a/$n; cp "$f" b/$n
             r1=FAIL; install_name_tool -add_rpath @loader_path/x a/$n 2>/dev/null && codesign -s - --force a/$n 2>/dev/null && r1=OK
-            r2=FAIL; codesign --remove-signature b/$n 2>/dev/null; install_name_tool -add_rpath @loader_path/x b/$n 2>/dev/null && codesign -s - --force b/$n 2>/dev/null && r2=OK
+            r2=FAIL; codesign --remove-signature b/$n 2>/dev/null || true; install_name_tool -add_rpath @loader_path/x b/$n 2>/dev/null && codesign -s - --force b/$n 2>/dev/null && r2=OK
             echo "RESULT $n plain=$r1 unsigned_first=$r2"
           done
