@@ -44,7 +44,7 @@ echo "[4/4] กำลังสร้าง .app..."
 "$VPY" -m pip install "openvino==2025.4.1" --quiet
 # libtbbbind (จัดสรรเธรดตาม NUMA ใช้ hwloc) แพ็กไม่ผ่านเช่นกัน TBB ทำงานได้ปกติเมื่อไม่มีไฟล์นี้ -> ลบออก
 OVLIBS=$("$VPY" -c "import openvino, pathlib; print(pathlib.Path(openvino.__file__).parent / 'libs')")
-for f in "$OVLIBS"/*.dylib "$OVLIBS"/*.so; do otool -L "$f" | grep -E "tbbmalloc|tbbbind|hwloc" | sed "s|^|  $(basename "$f") -> |"; done
+for f in "$OVLIBS"/*.dylib "$OVLIBS"/*.so; do otool -L "$f" | grep -E "tbbmalloc|tbbbind|hwloc" | sed "s|^|  $(basename "$f") -> |" || true; done
 # libtbbmalloc แพ็กไม่ผ่านเช่นกัน TBB จะใช้ malloc ของระบบแทนเมื่อไม่มีไฟล์นี้
 rm -f "$OVLIBS"/libtbbbind*.dylib "$OVLIBS"/libhwloc*.dylib "$OVLIBS"/libtbbmalloc.2.dylib "$OVLIBS"/libtbbmalloc_proxy*.dylib
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
