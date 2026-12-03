@@ -1,0 +1,23 @@
+# เทียบ OpenThai OCR Text 2.2.1 กับ Tesseract 5 (tha) — ข้อมูลสมมติ
+name: Benchmark vs Tesseract
+on: workflow_dispatch
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-thai-tlwg tesseract-ocr tesseract-ocr-tha tesseract-ocr-eng
+      - run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt rapidfuzz huggingface_hub
+          python -c "from huggingface_hub import snapshot_download as s; s('iapp/OpenThai2.2-OCR-Text-20261127', revision='v2.2.1', local_dir='model', allow_patterns=['*.onnx','*.yml','config.json','rec_dict.txt','runtime/*','NOTICE','README.md','SHA256SUMS'])"
+      - name: Benchmark
+        env:
+          PYTHONIOENCODING: utf-8
+          OCR_BACKEND: onnxruntime
+          OCR_LABEL: "OpenThai OCR Text 2.2.1 (onnxruntime)"
+        run: python bench/akson_vs_openthai.py --model model --out bench_out --engines openthai,tesseract

@@ -245,6 +245,33 @@ class Akson:
     line = page
 
 
+class Tesseract:
+    name = "Tesseract 5 (tha+eng, LSTM)"
+
+    def __init__(self):
+        import shutil
+        import subprocess
+        self.sp = subprocess
+        self.exe = shutil.which("tesseract")
+        if not self.exe:
+            raise RuntimeError("tesseract not installed")
+        print("tesseract:", subprocess.run([self.exe, "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              flush=True)
+
+    def _run(self, im, psm):
+        b = io.BytesIO()
+        im.convert("RGB").save(b, "PNG")
+        r = self.sp.run([self.exe, "stdin", "stdout", "-l", "tha+eng", "--psm", str(psm)],
+                        input=b.getvalue(), capture_output=True, timeout=300)
+        return r.stdout.decode("utf-8", "replace")
+
+    def page(self, im):
+        return self._run(im, 3)
+
+    def line(self, im):
+        return self._run(im, 7)
+
+
 class AksonRec:
     name = "AksonOCR-Lite (ตัวอ่านข้อความอย่างเดียว)"
 
@@ -298,7 +325,8 @@ def main():
     for key in a.engines.split(","):
         t0 = time.time()
         try:
-            e = {"openthai": lambda: OpenThai(a.model), "akson": Akson, "aksonrec": AksonRec}[key]()
+            e = {"openthai": lambda: OpenThai(a.model), "akson": Akson, "aksonrec": AksonRec,
+                 "tesseract": Tesseract}[key]()
             engines.append((key, e))
             print(f"loaded {key} in {time.time() - t0:.1f}s", flush=True)
         except Exception as ex:  # noqa: BLE001
