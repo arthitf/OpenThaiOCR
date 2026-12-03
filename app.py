@@ -23,7 +23,7 @@ def main():
     import ocr_core
 
     APP = "OpenThai OCR"
-    VERSION = "1.7.0"
+    VERSION = "1.7.1"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
@@ -194,6 +194,11 @@ def main():
     ttk.Checkbutton(row, text="Word (.docx)", variable=v_docx).pack(side="left", padx=(0, 16))
     v_xlsx = tk.BooleanVar(value=True)
     ttk.Checkbutton(row, text="ตาราง → Excel (.xlsx)", variable=v_xlsx).pack(side="left")
+    v_xsingle = tk.BooleanVar(value=True)
+    cb_xsingle = ttk.Checkbutton(row, text="รวมตารางในชีตเดียว", variable=v_xsingle)
+    cb_xsingle.pack(side="left", padx=(6, 0))
+    v_xsingle.trace_add("write", lambda *_: ocr_core.set_xlsx_single_sheet(v_xsingle.get()))
+    v_xlsx.trace_add("write", lambda *_: cb_xsingle.configure(state="normal" if v_xlsx.get() else "disabled"))
 
     v_combine = tk.BooleanVar(value=False)
     v_cname = tk.StringVar()

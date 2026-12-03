@@ -598,47 +598,141 @@ def _to_number(s: str):
     return int(v) if "." not in t else v
 
 
-def write_xlsx(title: str, pages: list[dict], out: Path) -> int:
-    """ตารางทั้งหมดในไฟล์ลง Excel: 1 ตาราง = 1 ชีต คืนจำนวนตาราง"""
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Border, Font, Side
-    from openpyxl.utils import get_column_letter
+XLSX_SINGLE_SHEET = True  # Excel: ต่อตารางที่หัวคอลัมน์เหมือนกันไว้ในชีตเดียว (False = 1 ตาราง 1 ชีต)
 
-    wb = Workbook()
-    wb.remove(wb.active)
+
+def set_xlsx_single_sheet(on: bool):
+    global XLSX_SINGLE_SHEET
+    XLSX_SINGLE_SHEET = bool(on)
+
+
+def _xlsx_styles():
+    from openpyxl.styles import Alignment, Border, Font, Side
     thin = Side(style="thin", color="999999")
-    border = Border(left=thin, right=thin, top=thin, bottom=thin)
-    n = 0
+    return (Border(left=thin, right=thin, top=thin, bottom=thin), Alignment(wrap_text=True, vertical="top"),
+            Font(name="TH Sarabun New", size=14), Font(name="TH Sarabun New", size=14, bold=True))
+
+
+def _xlsx_cell(ws, r, c, val, header, widths, st):
+    border, align, font, bold = st
+    val = _xml(val) if isinstance(val, str) else val
+    v = val if header or not isinstance(val, str) else _to_number(val)
+    cell = ws.cell(row=r, column=c, value=v)
+    cell.font = bold if header else font
+    cell.alignment = align
+    cell.border = border
+    if isinstance(v, float):
+        cell.number_format = "#,##0.00"
+    elif isinstance(v, int) and abs(v) >= 1000:
+        cell.number_format = "#,##0"
+    longest = max((len(x) for x in str(val).split("\n")), default=0)
+    widths[c] = max(widths.get(c, 6), min(50, longest + 2))
+
+
+def _xlsx_widths(ws, widths):
+    from openpyxl.utils import get_column_letter
+    for ci, w in widths.items():
+        ws.column_dimensions[get_column_letter(ci)].width = w
+
+
+def _hkey(row) -> tuple:
+    return tuple("".join(str(c or "").split()) for c in row)
+
+
+def _is_header_row(row) -> bool:
+    """แถวหัวตาราง: มีข้อความอย่างน้อยครึ่งหนึ่งของช่อง และไม่มีช่องไหนเป็นตัวเลข"""
+    cells = [str(c or "").strip() for c in row]
+    filled = [c for c in cells if c]
+    if len(filled) < max(1, len(cells) // 2):
+        return False
+    return not any(not isinstance(_to_number(c), str) for c in filled)
+
+
+def write_xlsx(title: str, pages: list[dict], out: Path, single: bool | None = None) -> int:
+    """ตารางทั้งหมดลง Excel คืนจำนวนตาราง
+    single=True (ค่าเริ่มต้น): ต่อตารางที่หัวคอลัมน์เหมือนกันลงชีตเดียว ตัดหัวที่ซ้ำทุกหน้า
+      มีคอลัมน์ "ไฟล์" และ "หน้า" นำหน้าทุกแถว ตารางที่หัวต่างออกไปขึ้นชีตใหม่
+    single=False: 1 ตาราง = 1 ชีต (แบบเดิม)"""
+    from openpyxl import Workbook
+
+    if single is None:
+        single = XLSX_SINGLE_SHEET
+    tables = []
     for pr in pages:
         k = 0
         for b in pr.get("blocks") or []:
-            if b["type"] != "table":
+            if b["type"] != "table" or not b.get("rows"):
                 continue
-            n += 1
             k += 1
+            tables.append((pr, k, b["rows"]))
+    if not tables:
+        return 0
+    wb = Workbook()
+    wb.remove(wb.active)
+    st = _xlsx_styles()
+    if not single:
+        for pr, k, rows in tables:
             ws = wb.create_sheet(f"หน้า{pr.get('gpage', pr['index'] + 1)}-ตาราง{k}"[:31])
             widths: dict[int, int] = {}
-            for ri, row in enumerate(b["rows"], start=1):
+            for ri, row in enumerate(rows, start=1):
                 for ci, val in enumerate(row, start=1):
-                    val = _xml(val)
-                    v = _to_number(val) if ri > 1 else val
-                    c = ws.cell(row=ri, column=ci, value=v)
-                    c.font = Font(name="TH Sarabun New", size=14, bold=ri == 1)
-                    c.alignment = Alignment(wrap_text=True, vertical="top")
-                    c.border = border
-                    if isinstance(v, float):
-                        c.number_format = "#,##0.00"
-                    elif isinstance(v, int) and abs(v) >= 1000:
-                        c.number_format = "#,##0"
-                    longest = max((len(x) for x in str(val).split("\n")), default=0)
-                    widths[ci] = max(widths.get(ci, 6), min(50, longest + 2))
-            for ci, w in widths.items():
-                ws.column_dimensions[get_column_letter(ci)].width = w
+                    _xlsx_cell(ws, ri, ci, val, ri == 1, widths, st)
+            _xlsx_widths(ws, widths)
             ws.freeze_panes = "A2"
-    if n:
-        wb.properties.title = _xml(title)
-        wb.save(out)
-    return n
+    else:
+        groups: list[dict] = []  # {"ws","head","key","ncol","row","widths"}
+
+        def new_group(head, ncol):
+            name = "ตาราง" if not groups else f"ตาราง{len(groups) + 1}"
+            ws = wb.create_sheet(name)
+            g = {"ws": ws, "key": _hkey(head) if head else None, "ncol": ncol, "row": 1, "widths": {}}
+            cols = ["ไฟล์", "หน้า"] + (list(head) if head else [f"คอลัมน์ {i + 1}" for i in range(ncol)])
+            for ci, v in enumerate(cols, start=1):
+                _xlsx_cell(ws, 1, ci, v, True, g["widths"], st)
+            g["row"] = 2
+            groups.append(g)
+            return g
+
+        last = None
+        for pr, _k, rows in tables:
+            ncol = max(len(r) for r in rows)
+            rows = [list(r) + [""] * (ncol - len(r)) for r in rows]
+            head = rows[0] if _is_header_row(rows[0]) else None
+            g = None
+            if head is not None:
+                key = _hkey(head)
+                g = next((x for x in groups if x["key"] == key), None)
+                body = rows[1:]
+            else:
+                # ตารางต่อจากหน้าก่อนที่ไม่มีหัว: ต่อท้ายชีตล่าสุดถ้าจำนวนคอลัมน์เท่ากัน
+                if last is not None and last["ncol"] == ncol:
+                    g = last
+                body = rows
+            if g is None:
+                g = new_group(head, ncol)
+            fname = pr.get("file") or title
+            page = pr["index"] + 1
+            for row in body:
+                if g["key"] is not None and _hkey(row) == g["key"]:
+                    continue  # หัวตารางที่พิมพ์ซ้ำ
+                if not any(str(c or "").strip() for c in row):
+                    continue
+                r = g["row"]
+                _xlsx_cell(g["ws"], r, 1, fname, False, g["widths"], st)
+                _xlsx_cell(g["ws"], r, 2, page, False, g["widths"], st)
+                for ci, val in enumerate(row, start=3):
+                    _xlsx_cell(g["ws"], r, ci, val, False, g["widths"], st)
+                g["row"] += 1
+            last = g
+        for g in groups:
+            ws = g["ws"]
+            _xlsx_widths(ws, g["widths"])
+            ws.column_dimensions["A"].width = min(ws.column_dimensions["A"].width or 12, 28)
+            ws.freeze_panes = "C2"
+            ws.auto_filter.ref = ws.dimensions
+    wb.properties.title = _xml(title)
+    wb.save(out)
+    return len(tables)
 
 
 # ---------------------------------------------------------------- driver
@@ -795,6 +889,7 @@ def write_combined(meta, files, out_mode, out_dir, formats, fontfile, combine_na
             q = dict(p)
             q["label"] = f"{m['path'].name} — หน้า {p['index'] + 1}" if m["n"] > 1 else m["path"].name
             q["gpage"] = g
+            q["file"] = m["path"].name
             allpages.append(q)
     n_tab = sum(1 for p in allpages for b in p.get("blocks") or [] if b["type"] == "table")
     made = _emit(_jobs_for(formats, dest, stem, stem, allpages, n_tab, fontfile,
