@@ -204,21 +204,41 @@ class Transcriber:
     def piece(self, audio: np.ndarray, offset_s: float) -> Piece:
         with self._lock:
             ids, frames = self._decode(audio)
-        sp = self.m.sp
-        text = sp.decode(ids).strip()
-        words: list[tuple[float, str]] = []
-        cur, cur_t = [], None
-        for i, fr in zip(ids, frames):
-            p = sp.id_to_piece(i)
-            if p.startswith("▁") and cur:  # ▁ = ขึ้นคำใหม่
-                words.append((cur_t, sp.decode(cur)))
-                cur, cur_t = [], None
-            if cur_t is None:
-                cur_t = offset_s + fr * FRAME_S
-            cur.append(i)
-        if cur:
-            words.append((cur_t, sp.decode(cur)))
-        return Piece(offset_s, offset_s + len(audio) / SR, text, [(t, w.strip()) for t, w in words if w.strip()])
+        return build_piece(self.m.sp, ids, frames, offset_s, offset_s + len(audio) / SR)
+
+
+PAUSE_S = 0.4        # ช่วงห่างระหว่างโทเคนที่ถือว่าเป็นการเว้นจังหวะพูด -> ใส่ช่องว่าง
+CHUNK_MAX_S = 3.5    # วลียาวกว่านี้ถูกแบ่งย่อย (ใช้ทำซับไตเติล)
+CHUNK_MAX_CH = 30
+
+
+def build_piece(sp, ids, frames, start: float, end: float) -> Piece:
+    """โมเดลไม่ใส่ช่องว่าง/วรรคตอน: แบ่งวลีจากจังหวะหยุดพูด (เวลาของโทเคน) แล้วเว้นวรรคระหว่างวลี
+    words = วลีย่อยไม่เกิน ~3.5 วินาที พร้อมเวลาเริ่ม (ใช้แบ่งบรรทัดซับไตเติล)"""
+    if not ids:
+        return Piece(start, end, "", [])
+    times = [start + f * FRAME_S for f in frames]
+    phrases, cur = [], [0]
+    for k in range(1, len(ids)):
+        if times[k] - times[k - 1] >= PAUSE_S:
+            phrases.append(cur)
+            cur = []
+        cur.append(k)
+    phrases.append(cur)
+    words: list[tuple[float, str]] = []
+    texts = []
+    for ph in phrases:
+        texts.append(sp.decode([ids[k] for k in ph]).strip())
+        sub = [ph[0]]
+        for k in ph[1:]:
+            seg = sp.decode([ids[j] for j in sub])
+            if times[k] - times[sub[0]] >= CHUNK_MAX_S or len(seg) >= CHUNK_MAX_CH:
+                words.append((times[sub[0]], seg.strip()))
+                sub = []
+            sub.append(k)
+        words.append((times[sub[0]], sp.decode([ids[j] for j in sub]).strip()))
+    text = " ".join(t for t in texts if t)
+    return Piece(start, end, text, [(t, w) for t, w in words if w])
 
 
 @dataclass
@@ -271,29 +291,36 @@ def fmt_ts(s: float, srt: bool = False, short: bool = False) -> str:
     return f"{h:02d}:{m:02d}:{sec:02d}"
 
 
-def cues(res: Result, max_s: float = 6.0, max_chars: int = 48) -> list[tuple[float, float, str]]:
-    """แบ่งเป็นบรรทัดซับไตเติล: ไม่เกิน max_s วินาที / max_chars ตัวอักษร ตัดที่รอยต่อคำ"""
+def cues(res: Result, max_s: float = 6.0, max_chars: int = 42) -> list[tuple[float, float, str]]:
+    """แบ่งเป็นบรรทัดซับไตเติล: ไม่เกิน max_s วินาที / max_chars ตัวอักษร ตัดที่รอยต่อวลี"""
     out = []
     for p in res.pieces:
         words = p.words or [(p.start, p.text)]
+        ends = [words[k + 1][0] for k in range(len(words) - 1)] + [p.end]
         cur, t0 = [], None
-        for k, (t, w) in enumerate(words):
+        for (t, w), e in zip(words, ends):
+            if cur and (e - t0 > max_s or len(_join_words(p.text, cur + [w])) > max_chars):
+                out.append([t0, t, _join_words(p.text, cur)])
+                cur, t0 = [], None
             if t0 is None:
                 t0 = t
-            nxt = words[k + 1][0] if k + 1 < len(words) else p.end
             cur.append(w)
-            line = " ".join(cur)
-            if nxt - t0 >= max_s or len(line) >= max_chars or k + 1 == len(words):
-                end = min(p.end, max(nxt, t0 + 0.8))
-                out.append((t0, end, line))
-                cur, t0 = [], None
-    # ไม่ให้ซ้อนกัน
+        if cur:
+            out.append([t0, p.end, _join_words(p.text, cur)])
     fixed = []
     for i, (a, b, s) in enumerate(out):
         if i + 1 < len(out):
             b = min(b, out[i + 1][0])
-        fixed.append((a, max(b, a + 0.3), s))
+        fixed.append((a, max(b, a + 0.5), s))
     return fixed
+
+
+def _join_words(full: str, parts: list[str]) -> str:
+    """ต่อวลีย่อยกลับเป็นบรรทัด: ใส่ช่องว่างเฉพาะตรงที่ข้อความเต็มมีช่องว่าง"""
+    out = parts[0]
+    for w in parts[1:]:
+        out += (" " if (out + " " + w) in full else "") + w
+    return out
 
 
 def write_txt(res: Result, out: Path, stamps: bool = True):

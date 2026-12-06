@@ -624,6 +624,8 @@ def selftest(out_dir: str) -> int:
             hit = bool(wav_text.strip()) and (not want or all(w in wav_text.replace(" ", "") for w in want.split(",")))
             ok &= hit
             rep.append(f"{'OK ' if hit else 'MISS'} speech: {wav_text!r} expect {want!r}")
+            srt = (out / "out" / "test.srt").read_text(encoding="utf-8")
+            rep.append("INFO srt:\n" + srt)
     except Exception as e:  # noqa: BLE001
         ok = False
         rep.append(f"ERROR {type(e).__name__}: {e}\n{traceback.format_exc()}")
