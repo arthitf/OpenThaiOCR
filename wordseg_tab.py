@@ -39,7 +39,7 @@ class WordSegTab:
         self.v_sep = tk.StringVar(value="เส้นตั้ง  |")
         ttk.Combobox(top, textvariable=self.v_sep, values=list(SEPS), state="readonly",
                      width=13).pack(side="left", padx=(2, 10))
-        self.btn_run = ttk.Button(top, text="▶  ตัดคำ", command=self.run)
+        self.btn_run = ttk.Button(top, text="▶  ตัดคำ", command=self.run, style="Accent.TButton")
         self.btn_run.pack(side="left")
 
         # แถบสำหรับไฟล์ Excel / CSV

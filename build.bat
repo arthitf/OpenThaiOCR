@@ -66,6 +66,7 @@ echo [4/4] กำลังสร้าง exe...
   --hidden-import thai_wordseg ^
   --hidden-import wordseg_latte ^
   --hidden-import wordseg_tab ^
+  --hidden-import theme ^
   --add-data "wordseg;wordseg" ^
   --collect-data docx ^
   --collect-all tkinterdnd2 ^

@@ -58,7 +58,7 @@ rm -f "$OVLIBS"/libtbbbind*.dylib "$OVLIBS"/libhwloc*.dylib "$OVLIBS"/libtbbmall
   --hidden-import runtime.dewarp \
   --hidden-import onnxruntime \
   --hidden-import thai_tables --hidden-import pdf_ops --hidden-import pdf_editor \
-  --hidden-import thai_wordseg --hidden-import wordseg_latte --hidden-import wordseg_tab \
+  --hidden-import thai_wordseg --hidden-import wordseg_latte --hidden-import wordseg_tab --hidden-import theme \
   --add-data "wordseg:wordseg" \
   --collect-data docx \
   --collect-all tkinterdnd2 \

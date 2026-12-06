@@ -49,7 +49,7 @@ echo "[4/4] กำลังสร้างโปรแกรม..."
   --hidden-import runtime.dewarp \
   --hidden-import onnxruntime \
   --hidden-import thai_tables --hidden-import pdf_ops --hidden-import pdf_editor \
-  --hidden-import thai_wordseg --hidden-import wordseg_latte --hidden-import wordseg_tab \
+  --hidden-import thai_wordseg --hidden-import wordseg_latte --hidden-import wordseg_tab --hidden-import theme \
   --add-data "wordseg:wordseg" \
   --hidden-import PIL._tkinter_finder \
   --collect-data docx \

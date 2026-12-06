@@ -98,11 +98,13 @@ class EditorTab:
         ttk.Spinbox(bar2, from_=6, to=72, textvariable=self.v_size, width=4).pack(side="left", padx=4)
         self.color = (0, 0, 0)
         self.sw = tk.Label(bar2, width=2, bg="#000000", relief="solid", bd=1, cursor="hand2")
+        self.sw._keep_colors = True
         self.sw.pack(side="left", padx=(4, 2))
         self.sw.bind("<Button-1>", lambda e: self.pick_color())
         for name, rgb in COLORS:
-            b = tk.Label(bar2, text=name, fg=_hex(rgb), cursor="hand2")
-            b.pack(side="left")
+            b = tk.Label(bar2, text=f" {name} ", bg=_hex(rgb), fg="#FFFFFF", cursor="hand2", padx=4, pady=2)
+            b._keep_colors = True
+            b.pack(side="left", padx=1)
             b.bind("<Button-1>", lambda e, c=rgb: self.set_color(c))
         ttk.Separator(bar2, orient="vertical").pack(side="left", fill="y", padx=10)
         ttk.Button(bar2, text=f"ย้อนกลับ ({mod_txt}+Z)", command=self.undo).pack(side="left")
@@ -118,6 +120,7 @@ class EditorTab:
         wrap = ttk.Frame(parent)
         wrap.pack(fill="both", expand=True, padx=6, pady=(0, 6))
         self.cv = tk.Canvas(wrap, bg="#8a8f98", highlightthickness=0)
+        self.cv._page_canvas = True  # พื้นหลังหน้ากระดาษ (ธีมกำหนดสี)
         vs = ttk.Scrollbar(wrap, orient="vertical", command=self.cv.yview)
         hs = ttk.Scrollbar(wrap, orient="horizontal", command=self.cv.xview)
         self.cv.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)

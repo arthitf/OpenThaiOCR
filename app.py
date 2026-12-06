@@ -23,14 +23,12 @@ def main():
     import ocr_core
 
     APP = "OpenThai OCR"
-    VERSION = "1.7.1"
+    VERSION = "1.8.0"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
     MOD = "Command" if IS_MAC else "Control"
     MOD_TXT = "Cmd" if IS_MAC else "Ctrl"
-    UI_FONT = ("Tahoma", 10)
-    TEXT_FONT = ("Tahoma", 11)
     LOW_CONF = 0.90
 
     # ลากไฟล์มาวาง (ถ้ามีไลบรารี tkinterdnd2)
@@ -42,9 +40,14 @@ def main():
         root = tk.Tk()
         HAS_DND = False
 
+    import theme
+    theme.prepare(root)
+    UI_FONT = theme.fonts()["ui"]
+    TEXT_FONT = theme.fonts()["text"]
+    theme.apply(root, theme.load_pref())
     root.title(f"{APP} — แปลงเอกสารสแกนเป็นข้อความ (ออฟไลน์)")
+    _base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     try:  # ไอคอนหน้าต่าง/แถบงาน
-        _base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
         _ico = _base / "assets" / "app_icon.png"
         if _ico.exists():
             root._app_icon = tk.PhotoImage(file=str(_ico))
@@ -53,29 +56,26 @@ def main():
             root.iconbitmap(default=str(_base / "assets" / "icon.ico"))
     except Exception:  # noqa: BLE001
         pass
-    root.geometry("1000x780")
-    root.minsize(780, 620)
-    root.option_add("*Font", UI_FONT)
-    style = ttk.Style()
-    for w in ("TLabel", "TButton", "TCheckbutton", "TRadiobutton", "TLabelframe.Label",
-              "TCombobox", "TNotebook.Tab"):
-        style.configure(w, font=UI_FONT)
-    style.configure("TNotebook.Tab", padding=(14, 4))
+    root.geometry("1180x760")
+    root.minsize(960, 640)
 
     files: list[Path] = []
     results: list[dict] = []          # [{"name", "path", "pages"}]
     msgq: queue.Queue = queue.Queue()
     state = {"running": False, "stop": False, "last_dirs": set(), "clip_busy": False}
 
-    # ---------------- footer (อยู่ล่างสุดเสมอ)
-    footer = ttk.Frame(root)
-    footer.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
-    ttk.Label(footer, text=f"พัฒนาโดย {AUTHOR}", foreground="#777").pack(side="left")
+    # ---------------- หัวโปรแกรม + footer
+    _icon_png = next((p for p in (_base / "assets" / "app_icon.png", _base / "app_icon.png") if p.exists()), None)
+    theme.header(root, APP, "แปลงเอกสารสแกนและรูปภาพเป็นข้อความภาษาไทย · Word · Excel · PDF ค้นหาได้ · "
+                            "ทำงานในเครื่อง ไม่ต้องต่อเน็ต", _icon_png).pack(side="top", fill="x")
+    footer = ttk.Frame(root, style="Foot.TFrame")
+    footer.pack(side="bottom", fill="x", padx=16, pady=(0, 8))
+    ttk.Label(footer, text=f"พัฒนาโดย {AUTHOR}", style="Foot.TLabel").pack(side="left")
     ttk.Label(footer, text=f"{APP} v{VERSION}  ·  โมเดล OCR และตัดคำ: iApp Technology, PaddleOCR/RapidOCR",
-              foreground="#999").pack(side="right")
+              style="Foot.TLabel").pack(side="right")
 
     nb = ttk.Notebook(root)
-    nb.pack(fill="both", expand=True, padx=8, pady=(8, 4))
+    nb.pack(fill="both", expand=True, padx=12, pady=(6, 6))
     tab_run = ttk.Frame(nb)
     tab_txt = ttk.Frame(nb)
     nb.add(tab_run, text="  แปลงไฟล์  ")
@@ -104,9 +104,15 @@ def main():
 
     # ================================================================ แท็บ 1: แปลงไฟล์
     hint = "ลากไฟล์มาวางที่นี่ได้" if HAS_DND else "เลือกได้หลายไฟล์พร้อมกัน"
-    f_in = ttk.LabelFrame(tab_run, text=f" 1. เลือกไฟล์ (PDF, JPG, PNG, TIFF) — {hint} ")
-    f_in.pack(fill="both", expand=True, padx=6, pady=(8, 4))
-    lst = tk.Listbox(f_in, height=6, selectmode="extended", activestyle="none")
+    tab_run.columnconfigure(0, weight=1)
+    tab_run.rowconfigure(0, weight=1)
+    col_l = ttk.Frame(tab_run)
+    col_l.grid(row=0, column=0, sticky="nsew", padx=(10, 6), pady=10)
+    col_r = ttk.Frame(tab_run, width=470)
+    col_r.grid(row=0, column=1, sticky="ns", padx=(6, 10), pady=10)
+    f_in = ttk.LabelFrame(col_l, text=f" 1. เลือกไฟล์ (PDF, JPG, PNG, TIFF) — {hint} ")
+    f_in.pack(fill="both", expand=True, pady=(0, 8))
+    lst = tk.Listbox(f_in, height=6, selectmode="extended", activestyle="none", font=UI_FONT)
     sb = ttk.Scrollbar(f_in, orient="vertical", command=lst.yview)
     lst.configure(yscrollcommand=sb.set)
     lst.grid(row=0, column=0, sticky="nsew", padx=(8, 0), pady=8)
@@ -184,32 +190,36 @@ def main():
     ttk.Button(mv, text="▼ ลง", width=7, command=lambda: move_sel(1)).pack(side="left", expand=True, fill="x")
     ttk.Button(btns, text="เรียงตามชื่อ", command=sort_name, width=16).pack(fill="x", pady=2)
 
-    f_opt = ttk.LabelFrame(tab_run, text=" 2. บันทึกผลเป็นไฟล์ (ไม่ติ๊กเลย = แสดงข้อความอย่างเดียว) ")
-    f_opt.pack(fill="x", padx=6, pady=4)
+    f_opt = ttk.LabelFrame(col_r, text=" 2. บันทึกผลเป็นไฟล์ (ไม่ติ๊ก = ดูข้อความอย่างเดียว) ")
+    f_opt.pack(fill="x", pady=(0, 8))
     v_pdf, v_txt, v_docx = tk.BooleanVar(value=True), tk.BooleanVar(value=True), tk.BooleanVar(value=True)
     row = ttk.Frame(f_opt)
-    row.pack(fill="x", padx=8, pady=(6, 2))
-    ttk.Checkbutton(row, text="PDF ค้นหาข้อความได้", variable=v_pdf).pack(side="left", padx=(0, 16))
-    ttk.Checkbutton(row, text="ข้อความ (.txt)", variable=v_txt).pack(side="left", padx=(0, 16))
-    ttk.Checkbutton(row, text="Word (.docx)", variable=v_docx).pack(side="left", padx=(0, 16))
+    row.pack(fill="x", padx=4, pady=(4, 2))
+    row.columnconfigure((0, 1), weight=1)
+    ttk.Checkbutton(row, text="PDF ค้นหาข้อความได้", variable=v_pdf).grid(row=0, column=0, sticky="w", pady=1)
+    ttk.Checkbutton(row, text="Word (.docx)", variable=v_docx).grid(row=0, column=1, sticky="w", pady=1)
+    ttk.Checkbutton(row, text="ข้อความ (.txt)", variable=v_txt).grid(row=1, column=0, sticky="w", pady=1)
     v_xlsx = tk.BooleanVar(value=True)
-    ttk.Checkbutton(row, text="ตาราง → Excel (.xlsx)", variable=v_xlsx).pack(side="left")
+    ttk.Checkbutton(row, text="ตาราง → Excel (.xlsx)", variable=v_xlsx).grid(row=1, column=1, sticky="w", pady=1)
     v_xsingle = tk.BooleanVar(value=True)
-    cb_xsingle = ttk.Checkbutton(row, text="รวมตารางในชีตเดียว", variable=v_xsingle)
-    cb_xsingle.pack(side="left", padx=(6, 0))
+    cb_xsingle = ttk.Checkbutton(row, text="Excel: รวมตารางในชีตเดียว", variable=v_xsingle)
+    cb_xsingle.grid(row=2, column=1, sticky="w", pady=1)
     v_xsingle.trace_add("write", lambda *_: ocr_core.set_xlsx_single_sheet(v_xsingle.get()))
     v_xlsx.trace_add("write", lambda *_: cb_xsingle.configure(state="normal" if v_xlsx.get() else "disabled"))
 
     v_combine = tk.BooleanVar(value=False)
     v_cname = tk.StringVar()
+    ttk.Separator(f_opt).pack(fill="x", padx=4, pady=4)
     rc = ttk.Frame(f_opt)
-    rc.pack(fill="x", padx=8, pady=2)
-    ttk.Checkbutton(rc, text="รวมทุกไฟล์เป็นไฟล์เดียว (เรียงตามลำดับในรายการ)",
+    rc.pack(fill="x", padx=4, pady=2)
+    ttk.Checkbutton(rc, text="รวมทุกไฟล์เป็นไฟล์เดียว (ตามลำดับในรายการ)",
                     variable=v_combine).pack(side="left")
-    ttk.Label(rc, text="  ชื่อไฟล์:").pack(side="left")
-    e_cname = ttk.Entry(rc, textvariable=v_cname, width=28)
-    e_cname.pack(side="left", padx=4)
-    ttk.Label(rc, text="(เว้นว่าง = ตั้งให้อัตโนมัติ)", foreground="#555").pack(side="left")
+    rc2 = ttk.Frame(f_opt)
+    rc2.pack(fill="x", padx=4, pady=2)
+    ttk.Label(rc2, text="    ชื่อไฟล์:").pack(side="left")
+    e_cname = ttk.Entry(rc2, textvariable=v_cname, width=22)
+    e_cname.pack(side="left", padx=4, fill="x", expand=True)
+    ttk.Label(rc2, text="(ว่าง = อัตโนมัติ)", foreground="#555").pack(side="left")
 
     def _combine_state(*_):
         e_cname.configure(state="normal" if v_combine.get() else "disabled")
@@ -218,12 +228,13 @@ def main():
 
     v_mode = tk.StringVar(value="beside")
     v_outdir = tk.StringVar()
+    ttk.Separator(f_opt).pack(fill="x", padx=4, pady=4)
     r1 = ttk.Frame(f_opt)
-    r1.pack(fill="x", padx=8, pady=2)
+    r1.pack(fill="x", padx=4, pady=2)
     ttk.Radiobutton(r1, text="เก็บในโฟลเดอร์ OCR_output ข้างไฟล์ต้นฉบับ",
                     variable=v_mode, value="beside").pack(side="left")
     r2 = ttk.Frame(f_opt)
-    r2.pack(fill="x", padx=8, pady=(2, 6))
+    r2.pack(fill="x", padx=4, pady=(2, 4))
     ttk.Radiobutton(r2, text="เก็บที่:", variable=v_mode, value="folder").pack(side="left")
     ttk.Entry(r2, textvariable=v_outdir).pack(side="left", fill="x", expand=True, padx=6)
 
@@ -235,30 +246,29 @@ def main():
 
     ttk.Button(r2, text="เลือก...", command=pick_out).pack(side="left")
 
-    f_adv = ttk.LabelFrame(tab_run, text=" 3. ตั้งค่า ")
-    f_adv.pack(fill="x", padx=6, pady=4)
+    f_adv = ttk.LabelFrame(col_r, text=" 3. ตั้งค่า ")
+    f_adv.pack(fill="x")
     ra = ttk.Frame(f_adv)
-    ra.pack(fill="x", padx=8, pady=6)
+    ra.pack(fill="x", padx=4, pady=(4, 4))
     ttk.Label(ra, text="ความละเอียด:").pack(side="left")
     v_dpi = tk.StringVar(value="200")
     ttk.Combobox(ra, textvariable=v_dpi, values=["200", "300"], width=5,
                  state="readonly").pack(side="left", padx=(4, 2))
-    ttk.Label(ra, text="dpi (ตัวหนังสือเล็กมากใช้ 300)", foreground="#555").pack(side="left", padx=(0, 16))
+    ttk.Label(ra, text="dpi", foreground="#555").pack(side="left", padx=(0, 14))
     ncpu = os.cpu_count() or 2
     ttk.Label(ra, text="ใช้ CPU:").pack(side="left")
     v_workers = tk.IntVar(value=max(1, min(4, ncpu // 2)))
     ttk.Spinbox(ra, from_=1, to=max(1, ncpu), textvariable=v_workers, width=4).pack(side="left", padx=4)
     ttk.Label(ra, text="core", foreground="#555").pack(side="left")
     rl = ttk.Frame(f_adv)
-    rl.pack(fill="x", padx=8, pady=(0, 4))
-    ttk.Label(rl, text="ภาษาในเอกสาร:").pack(side="left")
+    rl.pack(fill="x", padx=4, pady=(0, 2))
+    ttk.Label(rl, text="ภาษา:").pack(side="left")
     lang_names = list(ocr_core.LANGS.values())
     lang_keys = list(ocr_core.LANGS.keys())
     v_lang = tk.StringVar(value=lang_names[0])
-    cb_lang = ttk.Combobox(rl, textvariable=v_lang, values=lang_names, width=58, state="readonly")
-    cb_lang.pack(side="left", padx=4)
-    lbl_lang = ttk.Label(rl, text="", foreground="#555")
-    lbl_lang.pack(side="left")
+    cb_lang = ttk.Combobox(rl, textvariable=v_lang, values=lang_names, width=40, state="readonly")
+    cb_lang.pack(side="left", padx=4, fill="x", expand=True)
+    lbl_lang = ttk.Label(f_adv, text="", foreground="#555")  # แสดงเฉพาะเมื่อมีข้อความ
 
     def cur_lang():
         try:
@@ -272,43 +282,45 @@ def main():
         if lg == "latin":
             lbl_lang.config(text="(ใช้กับคลิปบอร์ด/หน้าแก้ไขด้วย)" if ocr_core.lang_available("latin")
                             else "⚠ ไม่พบโมเดลภาษาละตินในโปรแกรมนี้")
+            lbl_lang.pack(anchor="w", padx=4, after=rl)
         else:
             lbl_lang.config(text="")
+            lbl_lang.pack_forget()
     v_lang.trace_add("write", on_lang)
 
     v_tables = tk.BooleanVar(value=True)
     ttk.Checkbutton(f_adv, variable=v_tables,
-                    text="หาตาราง: ทำเป็นตารางใน Word/Excel และคัดลอกไปวางใน Excel แล้วแยกช่องได้"
-                    ).pack(anchor="w", padx=8, pady=(0, 2))
+                    text="หาตาราง (ทำเป็นตารางใน Word / Excel)"
+                    ).pack(anchor="w", padx=4, pady=1)
     v_fixsp = tk.BooleanVar(value=True)
     ttk.Checkbutton(f_adv, variable=v_fixsp,
-                    text="แก้ช่องว่างที่ OCR ใส่ผิดกลางคำ (ภาษาไทย ใช้ตัวตัดคำ เช่น \"โรงพ ยาบาล\" → \"โรงพยาบาล\")"
-                    ).pack(anchor="w", padx=8, pady=(0, 2))
+                    text="แก้ช่องว่างผิดกลางคำ (\"โรงพ ยาบาล\" → \"โรงพยาบาล\")"
+                    ).pack(anchor="w", padx=4, pady=1)
     v_fixsp.trace_add("write", lambda *_: ocr_core.set_fix_spaces(v_fixsp.get()))
     v_dewarp = tk.BooleanVar(value=False)
     ttk.Checkbutton(f_adv, variable=v_dewarp,
-                    text="แก้ภาพกระดาษงอ/เอียง (ภาพถ่ายจากมือถือ ช้าลงราว 3 เท่า — สแกนและ PDF ไม่ต้องเปิด)"
-                    ).pack(anchor="w", padx=8, pady=(0, 2))
+                    text="แก้ภาพกระดาษงอ/เอียง (ภาพถ่ายมือถือ ช้าลง ~3 เท่า)"
+                    ).pack(anchor="w", padx=4, pady=1)
     v_dewarp.trace_add("write", lambda *_: ocr_core.set_dewarp(v_dewarp.get()))
     v_textlayer = tk.BooleanVar(value=True)
     ttk.Checkbutton(f_adv, variable=v_textlayer,
-                    text="ถ้าหน้าใน PDF มีข้อความอยู่แล้ว (ไม่ใช่ภาพสแกน) ใช้ข้อความเดิม ไม่ต้อง OCR"
-                    ).pack(anchor="w", padx=8, pady=(0, 6))
+                    text="PDF ที่มีข้อความอยู่แล้ว ใช้ข้อความเดิม (ไม่ต้อง OCR)"
+                    ).pack(anchor="w", padx=4, pady=(1, 4))
 
-    f_run = ttk.Frame(tab_run)
-    f_run.pack(fill="x", padx=6, pady=4)
-    btn_start = ttk.Button(f_run, text="▶  เริ่มแปลง", width=16)
+    f_run = ttk.Frame(col_l)
+    f_run.pack(fill="x", pady=(0, 6))
+    btn_start = ttk.Button(f_run, text="▶  เริ่มแปลง", width=16, style="Accent.TButton")
     btn_start.pack(side="left")
     btn_stop = ttk.Button(f_run, text="หยุด", width=8, state="disabled")
     btn_stop.pack(side="left", padx=6)
     btn_open = ttk.Button(f_run, text="เปิดโฟลเดอร์ผลลัพธ์", state="disabled")
     btn_open.pack(side="right")
-    pbar = ttk.Progressbar(tab_run, mode="determinate")
-    pbar.pack(fill="x", padx=6)
-    lbl_status = ttk.Label(tab_run, text="พร้อม", foreground="#555")
-    lbl_status.pack(anchor="w", padx=6, pady=(2, 0))
-    logbox = tk.Text(tab_run, height=6, wrap="word", state="disabled", bg="#fafafa", relief="flat")
-    logbox.pack(fill="both", expand=True, padx=6, pady=(4, 6))
+    pbar = ttk.Progressbar(col_l, mode="determinate")
+    pbar.pack(fill="x")
+    lbl_status = ttk.Label(col_l, text="พร้อม", foreground="#555")
+    lbl_status.pack(anchor="w", pady=(4, 0))
+    logbox = tk.Text(col_l, height=7, wrap="word", state="disabled", padx=8, pady=6, font=UI_FONT)
+    logbox.pack(fill="x", pady=(4, 0))
 
     # ================================================================ แท็บ 2: ข้อความ
     bar = ttk.Frame(tab_txt)
@@ -684,6 +696,7 @@ def main():
     log(f"เคล็ดลับ: แคปหน้าจอแล้วกด {MOD_TXT}+V เพื่ออ่านข้อความทันที"
         + ("  ·  ลากไฟล์มาวางในหน้าต่างได้" if HAS_DND else ""))
     root.after(100, poll)
+    theme.apply(root, theme.mode())  # ระบายสี widget ที่สร้างทั้งหมดตามธีม
     root.mainloop()
 
 
