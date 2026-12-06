@@ -1,0 +1,106 @@
+# สร้างโปรแกรม OpenThai ถอดเสียง (Windows, Mac ชิป M, Linux)
+# วิธีใช้: แท็บ Actions > Build OpenThai Transcribe > Run workflow  แล้วโหลดจาก Artifacts
+name: Build OpenThai Transcribe
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: transcribe
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt
+          python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenThaiTranscribe_Setup_win
+          path: transcribe/dist/OpenThaiTranscribe_Setup_*.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenThaiTranscribe_win
+          path: transcribe/dist/OpenThaiTranscribe_win.zip
+          compression-level: 0
+      - name: Self-test (packaged exe)
+        shell: pwsh
+        run: |
+          $env:OPENTHAI_ASR_SELFTEST = "$PWD\st"
+          Start-Process -Wait -FilePath "dist\OpenThaiTranscribe\OpenThaiTranscribe.exe"
+          Get-Content st\selftest.txt
+          if (-not (Select-String -Path st\selftest.txt -Pattern '^PASS' -Quiet)) { exit 1 }
+
+  mac-apple-silicon:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt
+          python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenThaiTranscribe_mac_dmg
+          path: transcribe/dist/OpenThaiTranscribe_mac.dmg
+          compression-level: 0
+      - name: Thai speech sample (macOS voice Kanya)
+        run: |
+          say -v '?' | grep -i -E "th_TH|Kanya" || true
+          say -v Kanya -o speech.aiff "สวัสดีครับ วันนี้อากาศดีมาก เรามาประชุมเรื่องงบประมาณกัน" && ls -la speech.aiff || echo "no Thai voice"
+      - name: Self-test (packaged app)
+        run: |
+          if [ -f speech.aiff ]; then export OPENTHAI_ASR_SPEECH="$PWD/speech.aiff" OPENTHAI_ASR_EXPECT="สวัสดี,ประชุม"; fi
+          OPENTHAI_ASR_SELFTEST="$PWD/st" dist/OpenThaiTranscribe.app/Contents/MacOS/OpenThaiTranscribe || true
+          cat st/selftest.txt
+          grep -q '^PASS' st/selftest.txt
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tk8.6 libtk8.6 xvfb fonts-thai-tlwg espeak-ng
+      - name: Build
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt
+          python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenThaiTranscribe_linux_x64
+          path: transcribe/dist/OpenThaiTranscribe_linux_x64.tar.gz
+          compression-level: 0
+      - name: Self-test (packaged app)
+        run: |
+          espeak-ng -v th -s 140 -w speech.wav "สวัสดีครับ วันนี้อากาศดีมาก" && export OPENTHAI_ASR_SPEECH="$PWD/speech.wav" || true
+          OPENTHAI_ASR_SELFTEST="$PWD/st" dist/OpenThaiTranscribe/OpenThaiTranscribe || true
+          cat st/selftest.txt
+          grep -q '^PASS' st/selftest.txt
+      - name: Smoke test (open the app for 20s)
+        run: |
+          set +e
+          xvfb-run -a timeout 20 dist/OpenThaiTranscribe/OpenThaiTranscribe
+          code=$?
+          echo "exit code $code (124 = still running after 20s = OK)"
+          [ $code -eq 124 ]

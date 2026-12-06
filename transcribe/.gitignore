@@ -1,0 +1,4 @@
+model/
+dist/
+build/
+*.spec
