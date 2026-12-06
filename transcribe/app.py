@@ -119,6 +119,7 @@ def main():
             self.running = False
             self.stop_flag = False
             self.tr = None
+            self.tr_err = ""
             self.out_dir: Path | None = None
             self._build()
             self.after(120, self._poll)
@@ -413,6 +414,8 @@ def main():
                         self.txt.insert("end", p.text + "\n")
                     if not r.pieces:
                         self.txt.insert("end", "(ไม่พบเสียงพูดในไฟล์นี้)")
+                    if it.state == "error" and it.error:
+                        self.txt.insert("end", "\n⚠ " + it.error)
                 elif it.state == "error":
                     self.r_meta.configure(text="ถอดเสียงไม่สำเร็จ")
                     self.txt.insert("end", it.error)
@@ -454,14 +457,15 @@ def main():
                 self.q.put(("ready", f"พร้อมใช้งาน · โหลดโมเดลใน {time.time() - t0:.1f} วินาที · ใช้ CPU "
                                      f"{self.tr.threads} เธรด"))
             except Exception as e:  # noqa: BLE001
-                self.q.put(("fatal", f"โหลดโมเดลไม่ได้: {e}"))
+                self.tr_err = f"โหลดโมเดลไม่ได้: {type(e).__name__}: {e}"
+                self.q.put(("fatal", self.tr_err))
 
         def toggle(self):
             if self.running:
                 self.stop_flag = True
                 self.btn_run.configure(text="กำลังหยุด…", state="disabled")
                 return
-            todo = [i for i in self.items if i.state in ("wait", "error", "stop")]
+            todo = [i for i in self.items if i.state in ("wait", "error", "stop") and i.duration > -1]
             if not todo:
                 if not self.items:
                     self.add_dialog()
@@ -472,8 +476,21 @@ def main():
             threading.Thread(target=self._work, args=(todo, fmts, self.v_stamp.get()), daemon=True).start()
 
         def _work(self, todo, fmts, stamps):
-            while self.tr is None:
+            while self.tr is None and not self.tr_err and not self.stop_flag:
                 time.sleep(0.2)
+            if self.tr is None:  # โหลดโมเดลไม่ได้ หรือกดหยุดระหว่างรอ
+                for it in todo:
+                    if self.tr_err:
+                        it.state, it.status, it.error = "error", "ผิดพลาด", self.tr_err
+                        self.q.put(("row", it))
+                self.q.put(("finished", None))
+                return
+            # ชื่อไฟล์ผลซ้ำกัน (เช่น ประชุม.mp4 กับ ประชุม.m4a ในโฟลเดอร์เดียวกัน) -> เติมนามสกุลต้นฉบับ
+            def dest_of(it):
+                return self.out_dir or (it.path.parent / "ถอดเสียง")
+            seen = {}
+            for it in self.items:
+                seen.setdefault((str(dest_of(it)), it.path.stem.lower()), []).append(it)
             total = len(todo)
             for k, it in enumerate(todo):
                 if self.stop_flag:
@@ -493,9 +510,17 @@ def main():
                     it.result = res
                     if res.duration > 0:
                         it.duration = res.duration
-                    dest = self.out_dir or (it.path.parent / "ถอดเสียง")
-                    it.outputs = core.save_outputs(res, dest, fmts, stamps) if fmts else []
-                    it.state, it.status, it.progress = "done", "เสร็จ", 1.0
+                    dest = dest_of(it)
+                    dup = len(seen.get((str(dest), it.path.stem.lower()), [])) > 1
+                    stem = f"{it.path.stem}_{it.path.suffix.lstrip('.')}" if dup else it.path.stem
+                    try:
+                        it.outputs = core.save_outputs(res, dest, fmts, stamps, stem=stem) if fmts else []
+                        it.state, it.status, it.progress = "done", "เสร็จ", 1.0
+                    except Exception as e:  # noqa: BLE001  ถอดได้แล้วแต่บันทึกไม่ได้ (โฟลเดอร์ห้ามเขียน ฯลฯ)
+                        it.state, it.status, it.progress = "error", "บันทึกไม่ได้", 1.0
+                        it.error = f"บันทึกไฟล์ผลที่ {dest} ไม่ได้: {e}\nกด \"เปลี่ยน\" เพื่อเลือกที่เก็บอื่น " \
+                                   f"หรือกดคัดลอกข้อความไปใช้ได้เลย"
+                        self.q.put(("status", it.error.splitlines()[0]))
                 except InterruptedError:
                     it.state, it.status, it.progress = "stop", "หยุด", 0.0
                 except Exception as e:  # noqa: BLE001
@@ -512,9 +537,12 @@ def main():
                     if kind == "dur":
                         _, it, d = msg
                         it.duration = d
-                        if d < 0:
+                        if d == -1:
                             it.state, it.status = "error", "ไม่มีเสียง"
                             it.error = "ไฟล์นี้ไม่มีแทร็กเสียง"
+                        elif d <= -2:
+                            it.state, it.status = "error", "เปิดไม่ได้"
+                            it.error = "เปิดไฟล์นี้ไม่ได้ อาจไม่ใช่ไฟล์เสียง/วิดีโอ หรือไฟล์เสียหาย"
                         self._update_row(it)
                         self._refresh_count()
                         if it is self.sel:

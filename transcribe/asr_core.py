@@ -54,16 +54,28 @@ def probe_duration(path: str | Path) -> float:
             if c.duration:
                 return c.duration / 1_000_000
     except Exception:  # noqa: BLE001
-        return 0.0
+        return -2.0
     return 0.0
 
 
 def load_audio(path: str | Path, progress=None, stop=lambda: False) -> np.ndarray:
-    """ถอดรหัสเสียงแทร็กแรกของไฟล์ใดก็ได้ที่ FFmpeg เปิดได้ -> float32 mono 16 kHz"""
+    """ถอดรหัสเสียงแทร็กแรกของไฟล์ใดก็ได้ที่ FFmpeg เปิดได้ -> float32 mono 16 kHz
+    - ไฟล์เสีย/บันทึกค้างกลางคัน: ข้ามแพ็กเก็ตที่เสีย อ่านส่วนที่เหลือต่อ
+    - เขียนลงอาร์เรย์ที่จองไว้ (ไม่ต่อ list แล้ว concatenate) หน่วยความจำไม่พองเป็น 2 เท่ากับไฟล์ยาว"""
     import av
     total = probe_duration(path)
-    chunks: list[np.ndarray] = []
-    got = 0
+    buf = np.empty(int(max(total, 60) * SR * 1.05) + SR, dtype=np.float32)
+    got, bad, ok_frames = 0, 0, 0
+
+    def put(a):
+        nonlocal buf, got
+        if got + len(a) > len(buf):
+            nb = np.empty(max(len(buf) * 3 // 2, got + len(a) + SR * 60), dtype=np.float32)
+            nb[:got] = buf[:got]
+            buf = nb
+        buf[got:got + len(a)] = a
+        got += len(a)
+
     with av.open(str(path)) as c:
         streams = [s for s in c.streams if s.type == "audio"]
         if not streams:
@@ -71,23 +83,45 @@ def load_audio(path: str | Path, progress=None, stop=lambda: False) -> np.ndarra
         st = streams[0]
         st.thread_type = "AUTO"
         rs = av.AudioResampler(format="flt", layout="mono", rate=SR)
-        for frame in c.decode(st):
-            for f in rs.resample(frame):
-                a = f.to_ndarray().reshape(-1)
-                chunks.append(a.astype(np.float32, copy=False))
-                got += len(a)
-            if stop():
-                raise InterruptedError
-            if progress and total > 0 and len(chunks) % 200 == 0:
-                progress(min(1.0, got / SR / total))
-        for f in rs.resample(None):
-            chunks.append(f.to_ndarray().reshape(-1).astype(np.float32, copy=False))
-    if not chunks:
+        n = 0
+        try:
+            for packet in c.demux(st):
+                try:
+                    frames = packet.decode()
+                except (av.error.FFmpegError, ValueError):
+                    bad += 1
+                    continue
+                for frame in frames:
+                    try:
+                        out = rs.resample(frame)
+                    except ValueError:  # รูปแบบเสียงเปลี่ยนกลางไฟล์ -> สร้างตัวแปลงใหม่
+                        rs = av.AudioResampler(format="flt", layout="mono", rate=SR)
+                        out = rs.resample(frame)
+                    for f in out:
+                        put(f.to_ndarray().reshape(-1))
+                    ok_frames += 1
+                n += 1
+                if n % 400 == 0:
+                    if stop():
+                        raise InterruptedError
+                    if progress and total > 0:
+                        progress(min(1.0, got / SR / total))
+        except (av.error.FFmpegError, EOFError) as e:  # ไฟล์ขาดท้าย: เก็บเท่าที่อ่านได้
+            bad += 1
+            if not ok_frames:
+                raise ValueError(f"อ่านเสียงจากไฟล์ไม่ได้: {e}") from e
+        try:
+            for f in rs.resample(None):
+                put(f.to_ndarray().reshape(-1))
+        except Exception:  # noqa: BLE001
+            pass
+    if got == 0:
         raise ValueError("อ่านเสียงจากไฟล์ไม่ได้ (ไม่มีข้อมูลเสียง)")
-    x = np.concatenate(chunks)
-    peak = float(np.abs(x).max()) if len(x) else 0.0
+    x = buf[:got]
+    peak = float(np.abs(x).max())
     if peak > 1.0:
-        x = x / peak
+        x /= peak
+    load_audio.bad_packets = bad
     return x
 
 
@@ -98,29 +132,36 @@ def split_pieces(x: np.ndarray, max_s: float = PIECE_MAX_S) -> list[tuple[int, i
     n_samples = len(x)
     if n_samples == 0:
         return []
-    hop, win = int(0.01 * SR), int(0.025 * SR)
-    n = max(1 + (n_samples - win) // hop, 1)
-    # พลังงานรายเฟรม 10 ms แบบ vectorized
-    pad = np.pad(x, (0, max(0, (n - 1) * hop + win - n_samples)))
-    idx = np.arange(win)[None, :] + hop * np.arange(n)[:, None]
-    e = np.sqrt(np.mean(pad[idx] ** 2, axis=1) + 1e-12) if n * win < 60_000_000 else np.array(
-        [np.sqrt(np.mean(pad[i * hop:i * hop + win] ** 2) + 1e-12) for i in range(n)])
-    db = 20 * np.log10(e + 1e-9)
+    hop = int(0.01 * SR)
+    win = hop
+    n = max(n_samples // hop, 1)
+    # พลังงานทีละบล็อก 10 ms (คำนวณเป็นท่อน ๆ ใช้หน่วยความจำคงที่) แล้วเฉลี่ยเลื่อน 3 บล็อก (~30 ms)
+    e2 = np.empty(n, dtype=np.float64)
+    step = 200_000
+    for k in range(0, n, step):
+        blk = x[k * hop:min(n, k + step) * hop]
+        if len(blk) < hop:
+            e2[k:] = float(np.mean(blk.astype(np.float64) ** 2)) if len(blk) else 0.0
+            break
+        m = len(blk) // hop
+        e2[k:k + m] = np.mean(np.square(blk[:m * hop].reshape(m, hop), dtype=np.float64), axis=1)
+    if n >= 3:
+        e2 = np.convolve(e2, np.ones(3) / 3, mode="same")
+    db = 10 * np.log10(e2 + 1e-12)
     thr = max(np.percentile(db, 10) + 8.0, np.percentile(db, 95) - 35.0)
     quiet = db < thr
     min_s = max_s * 0.5
     cuts, t0 = [0], 0
     while (n - t0) * 0.01 > max_s:
         lo, hi = t0 + int(min_s * 100), min(n, t0 + int(max_s * 100))
-        best, best_len, run = None, 0, 0
-        seg = quiet[lo:hi]
-        for i, q in enumerate(seg):
-            if q:
-                run += 1
-                if run > best_len:
-                    best_len, best = run, lo + i - run // 2
-            else:
-                run = 0
+        best, best_len = None, 0
+        seg = quiet[lo:hi].astype(np.int8)
+        if seg.any():
+            d = np.diff(np.concatenate(([0], seg, [0])))
+            starts, ends = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
+            k = int(np.argmax(ends - starts))
+            best_len = int(ends[k] - starts[k])
+            best = lo + int(starts[k]) + best_len // 2
         if best is None or best_len < 15:
             sm = np.convolve(db[lo:hi], np.ones(20) / 20, mode="valid")
             best = lo + int(sm.argmin()) + 10 if len(sm) else hi
@@ -145,7 +186,7 @@ class Piece:
     start: float            # วินาที
     end: float
     text: str
-    words: list[tuple[float, str]] = field(default_factory=list)   # (เวลาเริ่ม, ข้อความ) ทีละคำย่อย
+    words: list[tuple[float, str, bool]] = field(default_factory=list)  # (เวลาเริ่ม, ข้อความ, มีช่องว่างนำหน้า)
 
 
 class Transcriber:
@@ -225,20 +266,20 @@ def build_piece(sp, ids, frames, start: float, end: float) -> Piece:
             cur = []
         cur.append(k)
     phrases.append(cur)
-    words: list[tuple[float, str]] = []
+    words: list[tuple[float, str, bool]] = []
     texts = []
     for ph in phrases:
         texts.append(sp.decode([ids[k] for k in ph]).strip())
-        sub = [ph[0]]
+        sub, first = [ph[0]], True
         for k in ph[1:]:
             seg = sp.decode([ids[j] for j in sub])
             if times[k] - times[sub[0]] >= CHUNK_MAX_S or len(seg) >= CHUNK_MAX_CH:
-                words.append((times[sub[0]], seg.strip()))
-                sub = []
+                words.append((times[sub[0]], seg.strip(), first))
+                sub, first = [], False
             sub.append(k)
-        words.append((times[sub[0]], sp.decode([ids[j] for j in sub]).strip()))
+        words.append((times[sub[0]], sp.decode([ids[j] for j in sub]).strip(), first))
     text = " ".join(t for t in texts if t)
-    return Piece(start, end, text, [(t, w) for t, w in words if w])
+    return Piece(start, end, text, [w for w in words if w[1]])
 
 
 @dataclass
@@ -295,31 +336,33 @@ def cues(res: Result, max_s: float = 6.0, max_chars: int = 42) -> list[tuple[flo
     """แบ่งเป็นบรรทัดซับไตเติล: ไม่เกิน max_s วินาที / max_chars ตัวอักษร ตัดที่รอยต่อวลี"""
     out = []
     for p in res.pieces:
-        words = p.words or [(p.start, p.text)]
+        words = p.words or [(p.start, p.text, False)]
         ends = [words[k + 1][0] for k in range(len(words) - 1)] + [p.end]
         cur, t0 = [], None
-        for (t, w), e in zip(words, ends):
-            if cur and (e - t0 > max_s or len(_join_words(p.text, cur + [w])) > max_chars):
-                out.append([t0, t, _join_words(p.text, cur)])
+        for w, e in zip(words, ends):
+            if cur and (e - t0 > max_s or len(_join_words(cur + [w])) > max_chars):
+                out.append([t0, w[0], _join_words(cur)])
                 cur, t0 = [], None
             if t0 is None:
-                t0 = t
+                t0 = w[0]
             cur.append(w)
         if cur:
-            out.append([t0, p.end, _join_words(p.text, cur)])
+            out.append([t0, p.end, _join_words(cur)])
     fixed = []
     for i, (a, b, s) in enumerate(out):
+        b = max(b, a + 0.5)
         if i + 1 < len(out):
-            b = min(b, out[i + 1][0])
-        fixed.append((a, max(b, a + 0.5), s))
+            b = min(b, out[i + 1][0])  # ไม่ให้ซ้อนบรรทัดถัดไป
+        fixed.append((a, max(b, a + 0.05), s))
     return fixed
 
 
-def _join_words(full: str, parts: list[str]) -> str:
-    """ต่อวลีย่อยกลับเป็นบรรทัด: ใส่ช่องว่างเฉพาะตรงที่ข้อความเต็มมีช่องว่าง"""
-    out = parts[0]
-    for w in parts[1:]:
-        out += (" " if (out + " " + w) in full else "") + w
+def _join_words(parts) -> str:
+    """ต่อวลีย่อยเป็นบรรทัด เว้นวรรคเฉพาะตรงที่เป็นจังหวะหยุดพูด"""
+    out = ""
+    for k, w in enumerate(parts):
+        t, sep = (w[1], w[2] if len(w) > 2 else True) if isinstance(w, tuple) else (w, True)
+        out += (" " if (k and sep) else "") + t
     return out
 
 
@@ -420,13 +463,15 @@ WRITERS = {"docx": ("Word", ".docx"), "txt": ("ข้อความ", ".txt"), 
            "vtt": ("WebVTT", ".vtt")}
 
 
-def save_outputs(res: Result, dest: Path, formats: set[str], stamps: bool = True) -> list[Path]:
+def save_outputs(res: Result, dest: Path, formats: set[str], stamps: bool = True,
+                 stem: str | None = None) -> list[Path]:
     dest.mkdir(parents=True, exist_ok=True)
+    stem = stem or res.path.stem
     made = []
     for f in ("docx", "txt", "srt", "vtt"):
         if f not in formats:
             continue
-        out = dest / f"{res.path.stem}{WRITERS[f][1]}"
+        out = dest / f"{stem}{WRITERS[f][1]}"
         for k in range(2, 50):
             try:
                 if f == "docx":
@@ -440,5 +485,5 @@ def save_outputs(res: Result, dest: Path, formats: set[str], stamps: bool = True
                 made.append(out)
                 break
             except PermissionError:  # ไฟล์เปิดค้างอยู่ใน Word ฯลฯ
-                out = dest / f"{res.path.stem} ({k}){WRITERS[f][1]}"
+                out = dest / f"{stem} ({k}){WRITERS[f][1]}"
     return made
