@@ -1,7 +1,7 @@
 ﻿; ตัวติดตั้ง OpenThai ถอดเสียง (Inno Setup 6) — build.py เรียกให้อัตโนมัติ
 
 #define AppName "OpenThai Transcribe"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppPublisher "arthit.f"
 #define AppExe "OpenThaiTranscribe.exe"
 

@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 
 APP = "OpenThai ถอดเสียง"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 IS_WIN, IS_MAC = sys.platform == "win32", sys.platform == "darwin"
 
 # สี (โหมดสว่าง, โหมดมืด)
@@ -242,9 +242,12 @@ def main():
             rh.grid_columnconfigure(0, weight=1)
             self.r_title = ctk.CTkLabel(rh, text="ผลการถอดเสียง", font=F["big"], text_color=TEXT, anchor="w")
             self.r_title.grid(row=0, column=0, sticky="ew")
-            self.btn_copy = ctk.CTkButton(rh, text="คัดลอก", width=78, height=32, font=F["s"], fg_color=CARD2,
-                                          text_color=TEXT, hover_color=BORDER, command=self.copy, state="disabled")
-            self.btn_copy.grid(row=0, column=1, padx=4)
+            self.view = ctk.CTkSegmentedButton(rh, values=["ข้อความ", "ตามเวลา"], font=F["s"], height=30,
+                                               selected_color=("#BFE9E3", "#134E4A"), selected_hover_color=("#A7DFD7", "#115E59"),
+                                               unselected_color=CARD2, unselected_hover_color=BORDER,
+                                               text_color=TEXT, command=lambda v: self._show(self.sel))
+            self.view.set("ตามเวลา")
+            self.view.grid(row=0, column=1, padx=(4, 6))
             self.btn_open = ctk.CTkButton(rh, text="เปิดโฟลเดอร์", width=100, height=32, font=F["s"],
                                           fg_color=CARD2, text_color=TEXT, hover_color=BORDER,
                                           command=self.open_folder, state="disabled")
@@ -254,9 +257,24 @@ def main():
             self.r_meta.grid(row=1, column=0, sticky="ew", padx=18, pady=(2, 8))
             self.txt = ctk.CTkTextbox(right, font=F["text"], wrap="word", fg_color=CARD2, corner_radius=12,
                                       border_width=0, text_color=TEXT, spacing1=4, spacing3=6)
-            self.txt.grid(row=2, column=0, sticky="nsew", padx=14, pady=(0, 14))
+            self.txt.grid(row=2, column=0, sticky="nsew", padx=14, pady=(0, 8))
             self._ts_color()
             self.txt.configure(state="disabled")
+            # แถบปุ่มใต้ข้อความ: คัดลอก / บันทึกเป็น .srt .vtt .txt .docx
+            act = ctk.CTkFrame(right, fg_color="transparent")
+            act.grid(row=3, column=0, sticky="ew", padx=14, pady=(0, 14))
+            act.grid_columnconfigure(9, weight=1)
+            pill = dict(height=32, corner_radius=16, font=F["s"], fg_color=CARD2, text_color=TEXT,
+                        hover_color=BORDER, border_width=1, border_color=BORDER, state="disabled")
+            self.btn_copy = ctk.CTkButton(act, text="คัดลอก", width=80, command=self.copy, **pill)
+            self.btn_copy.grid(row=0, column=0, padx=(0, 6))
+            self.act_btns = [self.btn_copy]
+            for k, (ext, lab) in enumerate((("srt", ".srt"), ("vtt", ".vtt"), ("txt", ".txt"), ("docx", "Word"))):
+                b = ctk.CTkButton(act, text=lab, width=62, command=lambda e=ext: self.save_as(e), **pill)
+                b.grid(row=0, column=k + 1, padx=(0, 6))
+                self.act_btns.append(b)
+            self.lbl_speed = ctk.CTkLabel(act, text="", font=F["s"], text_color=MUTED, anchor="e")
+            self.lbl_speed.grid(row=0, column=9, sticky="e")
 
             # ---------- ท้าย
             foot = ctk.CTkFrame(self, fg_color=CARD, corner_radius=0, height=46)
@@ -278,6 +296,11 @@ def main():
         def _ts_color(self):
             dark = ctk.get_appearance_mode() == "Dark"
             self.txt.tag_config("ts", foreground="#5EEAD4" if dark else "#0E7C86")
+            try:  # บรรทัดตามเวลา: เวลาอยู่คอลัมน์ซ้าย ข้อความยาวขึ้นบรรทัดใหม่แล้วยังตรงคอลัมน์
+                w = self.F["text"].measure("0:00:00") + 18
+                self.txt.tag_config("cue", lmargin1=0, lmargin2=w, tabs=(w,))
+            except Exception:  # noqa: BLE001
+                pass
 
         # ============================================================ รายการไฟล์
         def add_dialog(self):
@@ -409,9 +432,13 @@ def main():
                     chars = len(r.text.replace("\n", ""))
                     spd = f" · เร็วกว่าเวลาจริง {r.duration / r.seconds:.0f} เท่า" if r.seconds > 0 else ""
                     self.r_meta.configure(text=f"ความยาว {human_dur(r.duration)} · {chars:,} ตัวอักษร{spd}")
-                    for p in r.pieces:
-                        self.txt.insert("end", f"[{core.fmt_ts(p.start, short=r.duration < 3600)}]  ", "ts")
-                        self.txt.insert("end", p.text + "\n")
+                    if self.view.get() == "ตามเวลา":
+                        for a, _b, t in core.cues(r):
+                            self.txt.insert("end", core.fmt_clock(a), ("ts", "cue"))
+                            self.txt.insert("end", "\t" + t + "\n", "cue")
+                    else:
+                        for p in r.pieces:
+                            self.txt.insert("end", p.text + "\n")
                     if not r.pieces:
                         self.txt.insert("end", "(ไม่พบเสียงพูดในไฟล์นี้)")
                     if it.state == "error" and it.error:
@@ -422,18 +449,53 @@ def main():
                 else:
                     self.r_meta.configure(text=f"ความยาว {human_dur(it.duration)} · {it.status}")
             self.txt.configure(state="disabled")
-            ok = bool(it and it.result)
-            self.btn_copy.configure(state="normal" if ok else "disabled")
+            ok = bool(it and it.result and it.result.pieces)
+            for b in self.act_btns:
+                b.configure(state="normal" if ok else "disabled")
+            r = it.result if it else None
+            self.lbl_speed.configure(text=(f"ถอดเสียงความยาว {core.fmt_clock(r.duration)} เสร็จใน "
+                                           f"{r.seconds:.1f} วินาที บนเครื่องนี้") if r and r.seconds > 0 else "")
             self.btn_open.configure(state="normal" if it and it.outputs else "disabled")
 
         def copy(self):
             if self.sel and self.sel.result:
-                stamps = self.v_stamp.get()
                 r = self.sel.result
-                s = "\n".join((f"[{core.fmt_ts(p.start)}] " if stamps else "") + p.text for p in r.pieces)
+                timed = self.view.get() == "ตามเวลา"
+                s = core.timed_text(r) if timed else "\n".join(p.text for p in r.pieces)
                 self.clipboard_clear()
                 self.clipboard_append(s)
-                self.status.configure(text="คัดลอกข้อความแล้ว")
+                self.status.configure(text="คัดลอกข้อความ" + ("ตามเวลา" if timed else "") + "แล้ว")
+
+        def save_as(self, ext):
+            if not (self.sel and self.sel.result):
+                return
+            from tkinter import filedialog, messagebox
+            r = self.sel.result
+            names = {"srt": "ซับไตเติล SRT", "vtt": "ซับไตเติล WebVTT", "txt": "ข้อความ", "docx": "Word"}
+            init = self.sel.outputs[0].parent if self.sel.outputs else self.sel.path.parent
+            p = filedialog.asksaveasfilename(title=f"บันทึกเป็น {names[ext]}", defaultextension=f".{ext}",
+                                             initialdir=str(init), initialfile=f"{self.sel.path.stem}.{ext}",
+                                             filetypes=[(names[ext], f"*.{ext}")])
+            if not p:
+                return
+            out = Path(p)
+            timed = self.view.get() == "ตามเวลา"
+            try:
+                if ext == "srt":
+                    core.write_srt(r, out)
+                elif ext == "vtt":
+                    core.write_vtt(r, out)
+                elif ext == "txt":
+                    out.write_text((core.timed_text(r) if timed else r.text) + "\n", encoding="utf-8")
+                else:
+                    core.write_docx(r, out, stamps=timed)
+            except Exception as e:  # noqa: BLE001
+                messagebox.showerror("บันทึกไม่ได้", f"{out.name}\n\n{e}\n\nไฟล์อาจเปิดค้างอยู่ หรือไม่มีสิทธิ์เขียนโฟลเดอร์นี้")
+                return
+            if out not in self.sel.outputs:
+                self.sel.outputs.append(out)
+            self.btn_open.configure(state="normal")
+            self.status.configure(text=f"บันทึกแล้ว: {out.name}")
 
         def open_folder(self):
             if self.sel and self.sel.outputs:
@@ -642,7 +704,12 @@ def selftest(out_dir: str) -> int:
             r = core.transcribe_file(tr, p)
             texts[p.suffix] = r.text
             outs = core.save_outputs(r, out / "out", {"docx", "txt", "srt", "vtt"})
-            good = abs(r.duration - len(x) / core.SR) < 1.0 and len(outs) == 4
+            tt = core.timed_text(r)  # มุมมอง "ตามเวลา": ทุกบรรทัดต้องขึ้นต้นด้วยเวลา และเวลาเรียงขึ้น
+            secs = [sum(int(v) * 60 ** i for i, v in enumerate(reversed(ln.split("\t")[0].split(":"))))
+                    for ln in tt.splitlines()]
+            good_tt = (not r.pieces) or (bool(tt) and all("\t" in ln for ln in tt.splitlines())
+                                         and secs == sorted(secs))
+            good = abs(r.duration - len(x) / core.SR) < 1.0 and len(outs) == 4 and good_tt
             ok &= good
             rep.append(f"{'OK ' if good else 'MISS'} {p.name}: dur={r.duration:.1f}s pieces={len(r.pieces)} "
                        f"text={r.text[:80]!r} outputs={[o.name for o in outs]} in {r.seconds:.2f}s")

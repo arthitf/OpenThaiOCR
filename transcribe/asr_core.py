@@ -332,6 +332,19 @@ def fmt_ts(s: float, srt: bool = False, short: bool = False) -> str:
     return f"{h:02d}:{m:02d}:{sec:02d}"
 
 
+def fmt_clock(s: float) -> str:
+    """เวลาแบบสั้นสำหรับแสดงบนจอ: 0:02, 12:45, 1:02:03"""
+    s = max(0, int(s))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+
+def timed_text(res: Result) -> str:
+    """ข้อความตามเวลา (บรรทัดละช่วงสั้น ๆ แบบซับไตเติล) สำหรับคัดลอก/บันทึก"""
+    return "\n".join(f"{fmt_clock(a)}\t{t}" for a, _b, t in cues(res))
+
+
 def cues(res: Result, max_s: float = 6.0, max_chars: int = 42) -> list[tuple[float, float, str]]:
     """แบ่งเป็นบรรทัดซับไตเติล: ไม่เกิน max_s วินาที / max_chars ตัวอักษร ตัดที่รอยต่อวลี"""
     out = []
