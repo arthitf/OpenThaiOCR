@@ -456,7 +456,7 @@ def guess_kind(values: list, col_name: str = "", more_values: list | None = None
     if digitish >= 0.9 and has_frac < 0.05 and hint != "number":
         lens = sorted(len(re.sub(r"\D", "", v)) for v in vals)
         med = lens[len(lens) // 2]
-        why = "เลข 13 หลัก (เลขบัตร)" if med == 13 else f"รหัสตัวเลขประมาณ {med} หลัก"
+        why = "เลข 13 หลัก (เลขเฉพาะ)" if med == 13 else f"รหัสตัวเลขประมาณ {med} หลัก"
         return "digits", why
     if numeric >= 0.9:
         return "number", "เป็นตัวเลขที่มีทศนิยม/จุลภาค (จำนวนเงิน)"
@@ -465,6 +465,13 @@ def guess_kind(values: list, col_name: str = "", more_values: list | None = None
     if hint == "digits" and digitish >= 0.6:
         return "digits", "ชื่อคอลัมน์บอกว่าเป็นรหัส"
     return "text", "เป็นข้อความหรือรหัสที่มีตัวอักษร"
+
+
+def key_uniqueness(ser: pl.Series, kind: str, n: int = 1000) -> float:
+    """สัดส่วนค่าไม่ซ้ำหลังปรับ key (1.0 = ทุกแถวไม่ซ้ำ เหมาะเป็น key ระบุตัว)"""
+    vals = [normalize_value(v, kind)[0] for v in ser.head(n).drop_nulls().to_list()]
+    vals = [v for v in vals if v is not None]
+    return len(set(vals)) / len(vals) if vals else 0.0
 
 
 def suggest_by_values(a: pl.DataFrame, b: pl.DataFrame, exclude_a=(), exclude_b=(),
@@ -479,21 +486,24 @@ def suggest_by_values(a: pl.DataFrame, b: pl.DataFrame, exclude_a=(), exclude_b=
             kind, _ = guess_kind(vals, c)
             keys = {normalize_value(v, kind)[0] for v in vals} - {None}
             if len(keys) >= 2:
-                out[c] = (kind, keys)
+                out[c] = (kind, keys, key_uniqueness(df.get_column(c), kind))
         return out
 
     pa, pb = profile(a, set(exclude_a)), profile(b, set(exclude_b))
     best = None
-    for ca, (ka, sa) in pa.items():
-        for cb, (kb, sb) in pb.items():
+    for ca, (ka, sa, qa) in pa.items():
+        for cb, (kb, sb, qb) in pb.items():
             if ka != kb:
                 continue
-            score = len(sa & sb) / min(len(sa), len(sb))
+            overlap = len(sa & sb) / min(len(sa), len(sb))
+            if overlap < 0.3:
+                continue
+            score = overlap * qa * qb   # ค่าที่ตรงกัน × ความเป็นเอกลักษณ์ (เลขเฉพาะ ดีกว่ารหัสที่ซ้ำทั้งคอลัมน์)
             if ka in ("number",):
                 score *= 0.5  # จำนวนเงินซ้ำกันโดยบังเอิญได้ง่าย
-            if best is None or score > best[3]:
-                best = (ca, cb, ka, score)
-    return best if best and best[3] >= 0.3 else None
+            if best is None or score > best[4]:
+                best = (ca, cb, ka, overlap, score)
+    return best[:4] if best else None
 
 
 _TH_D = list("๐๑๒๓๔๕๖๗๘๙")

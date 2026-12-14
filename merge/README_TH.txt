@@ -18,6 +18,7 @@ OpenThai จับคู่ข้อมูล (OpenThai Merge)
 
 ไฟล์ที่รองรับ: xlsx, xlsm, xlsb, xls, ods, csv, txt, tsv (CSV ภาษาไทยทั้ง UTF-8 และ TIS-620/cp874)
 ปุ่ม "คู่มือ" มุมขวาบน มีภาพอธิบายทุกฟังก์ชัน
+คู่มือฉบับเต็ม (มีภาพหน้าจอ): docs/MANUAL_TH.md
 
 ตรวจสอบตัวเองหลังติดตั้ง (สำหรับผู้ดูแลระบบ):
   ตั้งตัวแปร OPENTHAI_MERGE_SELFTEST=<โฟลเดอร์> แล้วเปิดโปรแกรม จะได้ไฟล์ selftest.txt บรรทัดแรก PASS

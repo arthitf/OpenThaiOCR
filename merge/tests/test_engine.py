@@ -404,3 +404,14 @@ def test_estimate_and_row_limit():
     r = E.merge(a, a, E.MergeSettings([E.KeyPair("K", "K")], "left"))
     assert 0 < E.estimate_excel_seconds(r) < 1
     assert E.excel_too_big(r) is None
+
+
+def test_suggest_prefers_identifying_key_over_shared_code():
+    # รหัสหน่วยบริการตรงกัน 100% แต่ซ้ำกันทั้งคอลัมน์ — ต้องเลือกเลขเฉพาะที่ระบุตัวได้
+    a = S(**{"ID ผู้ป่วย": ["1100100001011", "1100100002022", "1100100003033", "1100100004044"],
+             "รหัสหน่วย": ["04223", "10670", "4223", "10670"]})
+    b = S(CID=["1100100001011", "1100100002022", "1100100002022", "1100100003033", "1100100009099"],
+          HM=["04223", "10670", "10670", "04223", "10670"])
+    best = E.suggest_by_values(a, b)
+    assert best[:2] == ("ID ผู้ป่วย", "CID")
+    assert E.key_uniqueness(a["รหัสหน่วย"], "digits") == 0.5

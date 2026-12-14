@@ -316,7 +316,7 @@ class FilePanel(QFrame):
 
 _SYNONYMS = [
     {"PID", "CID", "PERSON_ID", "PERSONID", "IDCARD", "ID_CARD", "เลขบัตร", "เลขบัตรประชาชน",
-     "เลขประจำตัวประชาชน", "บัตรประชาชน"},
+     "เลขประจำตัวประชาชน", "บัตรประชาชน", "เลขเฉพาะ", "เลขประจำตัว"},
     {"HCODE", "HMAIN", "HOSPCODE", "HCODE5", "รหัสหน่วยบริการ", "รหัสสถานพยาบาล", "HSUB", "HMAIN_OP"},
     {"HN"}, {"AN"}, {"TRAN_ID", "TRANID", "REP", "REP_NO"},
 ]
@@ -819,21 +819,31 @@ class MainWindow(QMainWindow):
             self.status.setText("พร้อมแล้ว — ตรวจ key แล้วกด \"ตรวจสอบการจับคู่\"")
 
     def _pick_pair(self, used: list[E.KeyPair]) -> tuple[str, str, str]:
-        """เลือกคู่คอลัมน์ให้อัตโนมัติ: ชื่อตรงกัน → ชื่อที่มีความหมายเดียวกัน → ค่าข้างในซ้ำกัน"""
+        """เลือกคู่คอลัมน์ให้อัตโนมัติ: หาจากชื่อคอลัมน์ และจากค่าข้างในที่ตรงกัน แล้วเลือกคู่ที่
+        ระบุตัวได้ดีที่สุด (ค่าไม่ซ้ำกันมาก เช่น เลขเฉพาะ ดีกว่ารหัสหน่วยบริการที่ซ้ำกันทั้งคอลัมน์)"""
         a, b = self.pa.df, self.pb.df
-        free_a = [c for c in a.columns if c not in {p.col_a for p in used}] or list(a.columns)
-        free_b = [c for c in b.columns if c not in {p.col_b for p in used}] or list(b.columns)
+        ua, ub = {p.col_a for p in used}, {p.col_b for p in used}
+        free_a = [c for c in a.columns if c not in ua] or list(a.columns)
+        free_b = [c for c in b.columns if c not in ub] or list(b.columns)
+        cands = []
         sug = suggest_pair(free_a, free_b)
         if sug:
             same = _norm_name(sug[0]) == _norm_name(sug[1])
-            return sug[0], sug[1], "ชื่อคอลัมน์ตรงกัน" if same else "ชื่อคอลัมน์มีความหมายเดียวกัน"
+            cands.append((sug[0], sug[1], "ชื่อคอลัมน์ตรงกัน" if same else "ชื่อคอลัมน์มีความหมายเดียวกัน"))
         try:
-            best = E.suggest_by_values(a, b, exclude_a={p.col_a for p in used}, exclude_b={p.col_b for p in used})
+            best = E.suggest_by_values(a, b, exclude_a=ua, exclude_b=ub)
         except Exception:  # noqa: BLE001  การเดาต้องไม่ทำให้โปรแกรมพัง
             best = None
         if best:
-            return best[0], best[1], f"ค่าในสองคอลัมน์ตรงกันประมาณ {best[3] * 100:.0f}% ของตัวอย่าง"
-        return free_a[0], free_b[0], ""
+            cands.append((best[0], best[1], f"ค่าในสองคอลัมน์ตรงกันประมาณ {best[3] * 100:.0f}% ของตัวอย่าง"))
+        if not cands:
+            return free_a[0], free_b[0], ""
+
+        def uniqueness(c) -> float:
+            kind = detect_kind(a, c[0], b, c[1])[0]
+            return E.key_uniqueness(a.get_column(c[0]), kind) * E.key_uniqueness(b.get_column(c[1]), kind)
+        # ถ้าเท่ากัน ให้คู่ที่ได้จากชื่อคอลัมน์มาก่อน (อยู่ก่อนในรายการ)
+        return max(cands, key=lambda c: uniqueness(c) + (0.05 if c is cands[0] else 0))
 
     def add_key_row(self, pair: E.KeyPair | None = None):
         a, b = self.pa.df, self.pb.df
