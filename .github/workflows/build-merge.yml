@@ -56,9 +56,41 @@ jobs:
           Start-Process -Wait -FilePath "dist\OpenThaiMerge\OpenThaiMerge.exe"
           Get-Content st\selftest.txt
           if (-not (Select-String -Path st\selftest.txt -Pattern '^PASS' -Quiet)) { exit 1 }
+      - name: Build MSIX (Microsoft Store)
+        run: python make_msix.py
+      - name: MSIX install test (self-signed copy, installed package self-test)
+        shell: pwsh
+        run: |
+          $msix = (Get-ChildItem dist\OpenThaiMerge_*_x64.msix).FullName
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $signtool = (Get-ChildItem "$kits\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=CA435B1F-1987-4413-8F57-38C5118F8BB5" `
+            -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "test-only" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath test.pfx -Password $pw | Out-Null
+          Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Copy-Item $msix test.msix
+          & $signtool sign /fd SHA256 /f test.pfx /p test-only test.msix
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Add-AppxPackage -Path test.msix
+          Get-AppxPackage arthit.f.OpenThaiMerge | Select-Object Name, Version, PackageFamilyName
+          $env:OPENTHAI_MERGE_SELFTEST = "$PWD\st_msix"
+          Start-Process -Wait -FilePath "$env:LOCALAPPDATA\Microsoft\WindowsApps\openthaimerge.exe"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path st_msix\selftest.txt); $i++) { Start-Sleep 1 }
+          Get-Content st_msix\selftest.txt
+          $pass = Select-String -Path st_msix\selftest.txt -Pattern '^PASS' -Quiet
+          Get-AppxPackage arthit.f.OpenThaiMerge | Remove-AppxPackage
+          if (-not $pass) { exit 1 }
       - name: Size report
         shell: pwsh
         run: Get-ChildItem dist -File | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenThaiMerge_msix_store
+          path: merge/dist/OpenThaiMerge_*_x64.msix
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: OpenThaiMerge_Setup_win
