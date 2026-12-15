@@ -325,11 +325,18 @@ for _i, (_full, _abbr) in enumerate([
 _EN_MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
 
-_D_YMD = re.compile(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$")
-_D_DMY = re.compile(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$")
-_D_8 = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
+_D_YMD = re.compile(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?"
+                    r"(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?$")
+_D_DMY = re.compile(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$")
+_D_8 = re.compile(r"^(\d{4})(\d{2})(\d{2})(?:\d{4}(?:\d{2})?)?$")   # 20260105 หรือ 20260105103000
 _D_SERIAL = re.compile(r"^\d{5}(\.\d+)?$")
-_D_NAMED = re.compile(r"^(\d{1,2})\s*([^\d\s]+)\s*(\d{2}|\d{4})$")
+_D_NAMED = re.compile(r"^(\d{1,2})[\s\-/.]*([^\d\s\-/,]+)[\s\-/.,]*(\d{2}|\d{4})$")       # 5 ม.ค. 69, 05-Jan-2026
+_D_NAMED_MDY = re.compile(r"^([A-Za-z]{3,9})\.?[\s\-]*(\d{1,2})(?:st|nd|rd|th)?,?[\s\-]*(\d{4}|\d{2})$")  # Jan 5, 2026
+_D_YEAR_TAG = re.compile(r"(?:พ\.?\s?ศ\.?|ค\.?\s?ศ\.?)\s*(?=\d)")
+_D_PREFIX = re.compile(r"^(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์|อาทิตย์)?\s*ที่\s*"
+                       r"|^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+", re.IGNORECASE)
+_D_WEEKDAY_PAREN = re.compile(r"\s*\((?:วัน)?[ก-๙A-Za-z.]+\)\s*$")
+_D_TIME_TAIL = re.compile(r"\s+(?:เวลา\s*)?\d{1,2}[:.]\d{2}(?:[:.]\d{2}(?:\.\d+)?)?\s*(?:น\.?|[AaPp]\.?[Mm]\.?)?$")
 
 
 def _base_clean(s: str) -> str:
@@ -348,17 +355,56 @@ def _mk_date(y: int, m: int, d: int) -> str | None:
         return None
 
 
-def parse_date(s: str) -> str | None:
-    """คืนค่า YYYY-MM-DD (ค.ศ.) หรือ None ถ้าอ่านไม่ออก — วันที่แบบ dd/mm/yyyy ตามแบบไทย"""
+def _month_of(name: str) -> int | None:
+    key = name.strip(".").lower()
+    return (_TH_MONTHS.get(name.strip()) or _TH_MONTHS.get(key) or _TH_MONTHS.get(key.replace(".", ""))
+            or (_EN_MONTHS.get(key[:3]) if key[:3].isascii() and key.isalpha() else None))
+
+
+def _date_core(s: str) -> str:
+    """ตัดส่วนที่ไม่ใช่วันที่ออก: วันในสัปดาห์ คำว่า "วันที่" พ.ศ./ค.ศ. และเวลาท้ายข้อความ"""
+    s = _D_PREFIX.sub("", s)
+    s = _D_WEEKDAY_PAREN.sub("", s)
+    s = _D_YEAR_TAG.sub("", s)
+    s = _D_TIME_TAIL.sub("", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def detect_date_order(values) -> str:
+    """ดูทั้งคอลัมน์ว่าวันที่แบบตัวเลขเรียง วัน/เดือน/ปี (dmy) หรือ เดือน/วัน/ปี (mdy แบบสหรัฐ)"""
+    dmy = mdy = 0
+    for v in values:
+        if v is None:
+            continue
+        m = _D_DMY.match(_date_core(_base_clean(str(v))))
+        if m:
+            a, b = int(m[1]), int(m[2])
+            if a > 12 >= b:
+                dmy += 1
+            elif b > 12 >= a:
+                mdy += 1
+    return "mdy" if mdy > dmy else "dmy"
+
+
+def parse_date(s: str, order: str = "dmy") -> str | None:
+    """คืนค่า YYYY-MM-DD (ค.ศ.) หรือ None ถ้าอ่านไม่ออก
+    รองรับ พ.ศ./ค.ศ., ปี 2 หลัก, เลขไทย, ชื่อเดือนไทย/อังกฤษ, เลขวันที่ของ Excel, มีเวลาต่อท้าย
+    order = ลำดับของวันที่แบบตัวเลขทั้งคอลัมน์ ('dmy' ตามแบบไทย หรือ 'mdy')"""
     s = _base_clean(s)
     if not s:
         return None
     m = _D_YMD.match(s)
     if m:
         return _mk_date(int(m[1]), int(m[2]), int(m[3]))
+    s = _date_core(s)
+    m = _D_YMD.match(s)
+    if m:
+        return _mk_date(int(m[1]), int(m[2]), int(m[3]))
     m = _D_DMY.match(s)
     if m:
-        return _mk_date(int(m[3]), int(m[2]), int(m[1]))
+        a, b, y = int(m[1]), int(m[2]), int(m[3])
+        d, mo = (b, a) if order == "mdy" else (a, b)
+        return _mk_date(y, mo, d) or (_mk_date(y, d, mo) if mo > 12 >= d else None)
     m = _D_8.match(s)
     if m and int(m[1]) >= 1900:
         return _mk_date(int(m[1]), int(m[2]), int(m[3]))
@@ -368,10 +414,14 @@ def parse_date(s: str) -> str | None:
             return (_dt.date(1899, 12, 30) + _dt.timedelta(days=int(v))).isoformat()
     m = _D_NAMED.match(s)
     if m:
-        name = m[2].strip().lower().rstrip(".")
-        mon = _TH_MONTHS.get(m[2].strip()) or _TH_MONTHS.get(name) or _EN_MONTHS.get(name[:3])
+        mon = _month_of(m[2])
         if mon:
             return _mk_date(int(m[3]), mon, int(m[1]))
+    m = _D_NAMED_MDY.match(s)
+    if m:
+        mon = _month_of(m[1])
+        if mon:
+            return _mk_date(int(m[3]), mon, int(m[2]))
     return None
 
 
@@ -389,7 +439,8 @@ def _thai_fix(s: str) -> str:
     return unicodedata.normalize("NFC", s).replace("\u0e4d\u0e32", "\u0e33")
 
 
-def normalize_value(s: str | None, kind: str, width: int = 0) -> tuple[str | None, str | None]:
+def normalize_value(s: str | None, kind: str, width: int = 0,
+                    order: str = "dmy") -> tuple[str | None, str | None]:
     """คืน (key ที่ปรับแล้ว, หมายเหตุปัญหา) หมายเหตุ: 'sci' | 'date' | 'num' | None"""
     if s is None:
         return None, None
@@ -415,18 +466,22 @@ def normalize_value(s: str | None, kind: str, width: int = 0) -> tuple[str | Non
         v = _PUNCT_RE.sub("", v).upper()
         return (v or None), None
     if kind == "date":
-        d = parse_date(s)
+        d = parse_date(s, order)
         return (d, None) if d else (re.sub(r"\s+", "", s).upper(), "date")
     if kind == "number":
-        t = _NUM_CLEAN_RE.sub("", s)
+        t = _NUM_CLEAN_RE.sub("", s).replace("\u2212", "-")
         neg = t.startswith("(") and t.endswith(")")
         t = t.strip("()")
+        if t.endswith("-") and not t.startswith(("-", "+")):   # 1,200- (ติดลบแบบระบบบัญชี)
+            t, neg = t[:-1], not neg
         try:
             d = Decimal(t)
             if not d.is_finite():
                 raise InvalidOperation
             if neg:
                 d = -d
+            if d.as_tuple().exponent < -9:   # เศษทศนิยมของ Excel เช่น 1200.4999999999998 → 1200.5
+                d = d.quantize(Decimal("1e-9"))
             out = format(d.normalize(), "f")
             if "." in out:
                 out = out.rstrip("0").rstrip(".")
@@ -498,8 +553,11 @@ def guess_kind(values: list, col_name: str = "", more_values: list | None = None
     if date_like >= 0.8 and (pure_num < 0.5 or hint == "date"):
         ex = next(v for v in vals if parse_date(v))
         return "date", f"ค่าส่วนใหญ่เป็นวันที่ เช่น {ex}"
-    if hint == "date" and share(lambda v: parse_date(v) is not None) >= 0.8:
+    date_all = share(lambda v: parse_date(v) is not None)
+    if hint == "date" and date_all >= 0.8:
         return "date", "ชื่อคอลัมน์และค่าเป็นวันที่"
+    if date_like >= 0.2 and date_all >= 0.8:
+        return "date", "มีทั้งวันที่แบบข้อความและเลขวันที่ของ Excel"
     if share(lambda v: bool(_TITLE_RE.match(v))) >= 0.3:
         return "name", "มีคำนำหน้าชื่อ (นาย/นาง/น.ส. ฯลฯ)"
     digitish = share(lambda v: bool(_DIGITISH.match(v)))
@@ -538,15 +596,39 @@ def suggest_by_values(a: pl.DataFrame, b: pl.DataFrame, exclude_a=(), exclude_b=
             kind, _ = guess_kind(vals, c)
             keys = {normalize_value(v, kind)[0] for v in vals} - {None}
             if len(keys) >= 2:
-                out[c] = (kind, keys, key_uniqueness(df.get_column(c), kind))
+                out[c] = (kind, keys, key_uniqueness(df.get_column(c), kind), vals, df)
         return out
+
+    cache: dict = {}
+
+    def as_kind(prof, side, c, k):
+        """key ของคอลัมน์ถ้าอ่านเป็นชนิด k — None ถ้าอ่านเป็นชนิดนั้นไม่ได้เกือบทั้งหมด"""
+        if (side, c, k) not in cache:
+            kind, keys, q, vals, df = prof[c]
+            if kind == k:
+                cache[(side, c, k)] = (keys, q)
+            else:
+                order = detect_date_order(vals) if k == "date" else "dmy"
+                res = [normalize_value(v, k, 0, order) for v in vals]
+                ok = sum(1 for v, note in res if v is not None and note is None)
+                cache[(side, c, k)] = (({v for v, _ in res} - {None}, key_uniqueness(df.get_column(c), k))
+                                       if ok >= 0.8 * len(vals) else None)
+        return cache[(side, c, k)]
 
     pa, pb = profile(a, set(exclude_a)), profile(b, set(exclude_b))
     best = None
-    for ca, (ka, sa, qa) in pa.items():
-        for cb, (kb, sb, qb) in pb.items():
+    for ca, (ka0, sa0, qa0, *_x) in pa.items():
+        for cb, (kb, sb, qb, *_y) in pb.items():
+            ka, sa, qa = ka0, sa0, qa0
             if ka != kb:
-                continue
+                # ไฟล์หนึ่งเป็นตัวเลข อีกไฟล์เป็นข้อความ เช่น เลขวันที่ของ Excel กับ 05/10/2569 หรือ 1200 กับ 1,200.00
+                pair = {ka, kb}
+                k = "date" if "date" in pair else ("number" if pair == {"digits", "number"} else None)
+                ra = as_kind(pa, "a", ca, k) if k else None
+                rb = as_kind(pb, "b", cb, k) if ra else None
+                if not rb:
+                    continue
+                (sa, qa), (sb, qb), ka = ra, rb, k
             overlap = len(sa & sb) / min(len(sa), len(sb))
             if overlap < 0.3:
                 continue
@@ -604,18 +686,27 @@ def _key_expr(df: pl.DataFrame, col: str, pair: KeyPair, out: str, notes: dict, 
         res = df.select(pl.when(e == "").then(None).otherwise(e).alias(out)).to_series()
         sample = (pl.DataFrame([ser.alias("o"), res.alias("n")]).filter(pl.col("o") != pl.col("n"))
                   .unique(maintain_order=True).head(5))
-        notes[col] = (n_sci, 0, list(zip(sample["o"].to_list(), sample["n"].to_list())), kind)
+        notes[col] = (n_sci, 0, list(zip(sample["o"].to_list(), sample["n"].to_list())), kind, "dmy", [])
         return res
 
-    uniq = ser.drop_nulls().unique()
-    olds, news = [], []
-    for v in uniq.to_list():
-        k, note = normalize_value(v, pair.kind, pair.width)
+    if pair.kind in ("date", "number"):
+        ser = df.select(_vector_clean(pl.col(col))).to_series()
+    if pair.kind == "date":
+        # ตัดเวลาแบบ hh:mm(:ss) ท้ายค่าออกก่อน ค่าไม่ซ้ำจะเหลือน้อยลงมาก (ข้อมูลหลักล้านแถวที่มีเวลา)
+        ser = ser.str.replace(r"(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(?:Z|[+-]\d{2}:?\d{2})?$", "")
+    uniq = ser.drop_nulls().unique(maintain_order=True)
+    vals = uniq.to_list()
+    order = detect_date_order(vals) if pair.kind == "date" else "dmy"
+    olds, news, bad = [], [], []
+    for v in vals:
+        k, note = normalize_value(v, pair.kind, pair.width, order)
         olds.append(v)
         news.append(k)
         if note in ("date", "num"):
             n_date += 1
-    notes[col] = (n_sci, n_date, list(zip(olds, news)), kind)
+            if len(bad) < 3:
+                bad.append(v)
+    notes[col] = (n_sci, n_date, list(zip(olds, news)), kind, order, bad)
     if not olds:
         return pl.Series(out, [None] * df.height, dtype=pl.String)
     return ser.replace_strict(olds, news, default=None, return_dtype=pl.String).alias(out)
@@ -1018,11 +1109,15 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
         warnings.append(f"ไฟล์ A มี key ซ้ำ {dup_a_keys:,} ค่า ({dup_a_rows:,} แถว) — ดูชีต \"key ซ้ำใน A\"")
     bad_msg = {"date": "อ่านเป็นวันที่ไม่ได้", "number": "อ่านเป็นตัวเลขไม่ได้"}
     for side, notes in (("A", notes_a), ("B", notes_b)):
-        for col, (n_sci, n_bad, _, kind) in notes.items():
+        for col, (n_sci, n_bad, _, kind, order, bad) in notes.items():
+            if order == "mdy":
+                warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' เรียงวันที่แบบ เดือน/วัน/ปี (แบบสหรัฐ) — อ่านตามลำดับนี้ให้แล้ว")
             if n_sci:
                 warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มีตัวเลขแบบ E+ จำนวน {n_sci:,} ค่า — Excel อาจทำให้หลักท้ายหายไปแล้ว ควรตรวจแถวเหล่านี้")
             if n_bad:
-                warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มี {n_bad:,} ค่าที่{bad_msg.get(kind, 'อ่านไม่ได้')} (ใช้ค่าเดิมจับคู่แทน)")
+                ex = ", ".join(f'"{v}"' for v in bad)
+                warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มี {n_bad:,} ค่าที่{bad_msg.get(kind, 'อ่านไม่ได้')}"
+                                + (f" เช่น {ex}" if ex else "") + " (ใช้ค่าเดิมจับคู่แทน)")
     if stats["null_key_a"]:
         warnings.append(f"ไฟล์ A มี {stats['null_key_a']:,} แถวที่ key ว่าง (จะไม่ถูกจับคู่)")
     if stats["null_key_b"]:
@@ -1036,7 +1131,7 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
 
     examples = []
     for side, notes in (("A", notes_a), ("B", notes_b)):
-        for col, (_, _, prs, _) in notes.items():
+        for col, (_, _, prs, *_rest) in notes.items():
             shown = 0
             for old, new in prs:
                 if new is not None and old != new:

@@ -565,3 +565,80 @@ def test_protect_methods_and_decrypt(tmp_path):
     csvp = tmp_path / "enc.csv"
     E.write_csv(r.result, str(csvp), protect=spec)
     assert "ENC1:" in csvp.read_text(encoding="utf-8-sig")
+
+
+# ---------- วันที่หลายรูปแบบ และไฟล์หนึ่งเป็นตัวเลข อีกไฟล์เป็นข้อความ
+
+@pytest.mark.parametrize("raw", [
+    "05/10/2569", "5/10/69", "2569-10-05", "05/10/2026", "5 ต.ค. 2569", "5 ตุลาคม 2569", "๕/๑๐/๒๕๖๙",
+    "46300", "20261005", "25691005", "20261005103000", "2026-10-05T10:30:00+07:00",
+    "05/10/2569 10.30 น.", "วันที่ 5 ต.ค. 2569", "วันจันทร์ที่ 5 ตุลาคม พ.ศ. 2569", "05-Oct-2026",
+    "Oct 5, 2026", "Mon, 5 Oct 2026", "05/10/2569 (จันทร์)", "5-ต.ค.-69", "5.10.2569",
+])
+def test_date_formats(raw):
+    assert E.parse_date(raw) == "2026-10-05"
+
+
+def test_date_unparseable_stays_none():
+    for raw in ("31/02/2569", "ไม่ระบุ", "13/13/2569", "-"):
+        assert E.parse_date(raw) is None
+
+
+def test_date_us_order_detected_per_column():
+    a = S(D=["05/01/2569", "25/01/2569"])
+    b = S(D=["1/5/2026", "1/25/2026", "12/31/2026"], X=["p", "q", "r"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("D", "D", "date")], "left"))
+    assert r.result["X"].to_list() == ["p", "q"]
+    assert any("เดือน/วัน/ปี" in w for w in r.warnings)
+
+
+def test_bad_date_warning_shows_examples():
+    a = S(D=["05/01/2569", "31/02/2569", "ไม่ระบุ"])
+    b = S(D=["2026-01-05"], X=["p"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("D", "D", "date")], "left"))
+    w = next(w for w in r.warnings if "อ่านเป็นวันที่ไม่ได้" in w)
+    assert '"31/02/2569"' in w and '"ไม่ระบุ"' in w
+
+
+def test_number_float_artifacts_and_signs():
+    for raw, exp in [("1200.4999999999998", "1200.5"), ("0.30000000000000004", "0.3"),
+                     ("1,200-", "-1200"), ("−50", "-50"), ("1200", "1200")]:
+        assert E.normalize_value(raw, "number")[0] == exp
+
+
+def test_guess_mixed_excel_serial_and_text_dates():
+    kind, _ = E.guess_kind(["46300", "46301", "46305"], "x", ["05/10/2569", "06/10/2569", "10/10/2569"], "y")
+    assert kind == "date"
+
+
+def test_suggest_pairs_number_vs_text_columns():
+    a = S(SERVICE=["46300", "46301", "46305", "46310"], AMT=["1200.4999999999998", "850", "0", "99.5"])
+    b = S(VISIT=["05/10/2569", "6 ต.ค. 69", "2026-10-10", "15/10/2569"], PAY=["1,200.50", "850.00", "0.00", "99.50"])
+    ca, cb, kind, overlap = E.suggest_by_values(a, b)
+    assert (ca, cb, kind) == ("SERVICE", "VISIT", "date") and overlap == 1.0
+    ca, cb, kind, _ = E.suggest_by_values(a, b, exclude_a=["SERVICE"], exclude_b=["VISIT"])
+    assert (ca, cb, kind) == ("AMT", "PAY", "number")
+
+
+def test_excel_cells_vs_text_csv(tmp_path):
+    """ไฟล์ A เป็น Excel ที่เก็บเป็นตัวเลข/วันที่จริง ไฟล์ B เป็น CSV ข้อความ"""
+    pa = tmp_path / "a.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["PID", "HCODE", "วันรับบริการ", "ยอด"])
+    ws.append([1100100001011, 4223, dt.datetime(2026, 10, 5), 1200.5])
+    ws.append([1100100002022, 10670, dt.datetime(2026, 10, 6, 14, 30), 850])
+    ws.append([1100100003033, 4223, 46305, 0.1 + 0.2])   # วันที่เป็นเลข serial ไม่ได้จัดรูปแบบ
+    wb.save(pa)
+    pb = tmp_path / "b.csv"
+    pb.write_text("CID,HMAIN,DATEADM,PAID,FUND\n"
+                  "1-1001-00001-01-1,04223,05/10/2569,\"1,200.50\",UCS\n"
+                  "1100100002022,10670,6 ต.ค. 69 14:30,850.00,OFC\n"
+                  "1100100003033,04223,2026-10-10,0.30,SSS\n", encoding="utf-8-sig")
+    a, b = E.load_table(str(pa), None, 1), E.load_table(str(pb), None, 1)
+    st = E.MergeSettings([E.KeyPair("PID", "CID", "digits"), E.KeyPair("HCODE", "HMAIN", "digits"),
+                          E.KeyPair("วันรับบริการ", "DATEADM", "date"), E.KeyPair("ยอด", "PAID", "number")],
+                         "left", b_columns=["FUND"])
+    r = E.merge(a, b, st)
+    assert r.result["FUND"].to_list() == ["UCS", "OFC", "SSS"]
+    assert not any("ไม่ได้" in w for w in r.warnings)
