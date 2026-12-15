@@ -397,8 +397,8 @@ class KeyOptions(QStackedWidget):
         super().__init__()
         self.zero = QSpinBox()
         self.zero.setRange(0, 30)
-        self.zero.setSpecialValueText("ตัด 0 นำหน้า")
-        self.zero.setPrefix("เติม 0 ครบ ")
+        self.zero.setSpecialValueText("ตัด 0 หน้า")
+        self.zero.setPrefix("ครบ ")
         self.zero.setSuffix(" หลัก")
         self.zero.setToolTip("ตัด 0 นำหน้า = 04223 กับ 4223 ถือว่าตรงกัน\nใส่จำนวนหลัก = เติม 0 ข้างหน้าให้ครบ เช่น 5 หลัก → 04223")
         self.days = QSpinBox()
@@ -417,7 +417,7 @@ class KeyOptions(QStackedWidget):
         self.thr = QSpinBox()
         self.thr.setRange(50, 100)
         self.thr.setValue(85)
-        self.thr.setPrefix("ความเหมือน ≥ ")
+        self.thr.setPrefix("≥ ")
         self.thr.setSuffix(" %")
         self.thr.setToolTip("คะแนนความเหมือนของชื่อขั้นต่ำ (100 = ต้องตรงพอดี)\nแถวที่จับคู่ด้วยชื่อใกล้เคียงจะมีคอลัมน์คะแนนให้ตรวจซ้ำ")
         self.none = QLabel("—")
@@ -425,6 +425,7 @@ class KeyOptions(QStackedWidget):
         self.none.setObjectName("Muted")
         for w in (self.zero, self.days, self.end, self.thr, self.none):
             self.addWidget(w)
+
         for w in (self.zero, self.days, self.thr):
             w.valueChanged.connect(self.changed)
         self.end.currentIndexChanged.connect(self.changed)
@@ -545,10 +546,15 @@ class MainWindow(QMainWindow):
         hh = self.keys.horizontalHeader()
         for i in range(3):
             hh.setSectionResizeMode(i, QHeaderView.Stretch)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(4, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(3, QHeaderView.Fixed)
+        hh.setSectionResizeMode(4, QHeaderView.Fixed)
+        fm = self.fontMetrics()
+        hh.resizeSection(3, fm.horizontalAdvance("ครบ 30 หลัก") + 56)   # ช่องตัวเลือก (spinbox + ปุ่มลูกศร)
+        hh.resizeSection(4, 30)
         self.keys.verticalHeader().setVisible(False)
         self.keys.verticalHeader().setDefaultSectionSize(32)
+        self.keys.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        hh.setMinimumSectionSize(28)
         self.keys.setSelectionMode(QAbstractItemView.NoSelection)
         self.keys.setShowGrid(False)
         self.keys.setMinimumHeight(70)
@@ -1045,6 +1051,9 @@ class MainWindow(QMainWindow):
         r = self.keys.rowCount()
         self.keys.insertRow(r)
         ca, cb, kind = QComboBox(), QComboBox(), QComboBox()
+        for cmb in (ca, cb, kind):   # ให้ย่อได้เมื่อหน้าต่างแคบ (ชื่อเต็มดูได้ใน tooltip/รายการ)
+            cmb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            cmb.setMinimumContentsLength(5)
         ca.addItems(a.columns)
         cb.addItems(b.columns)
         for k, v in E.KEY_TYPES.items():
@@ -1151,6 +1160,8 @@ class MainWindow(QMainWindow):
                 it.setCheckState(chk)
                 self.bcols.setItem(r, 0, it)
                 cmb = QComboBox()
+                cmb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                cmb.setMinimumContentsLength(5)
                 cmb.addItem("＋ คอลัมน์ใหม่", None)
                 for t in targets:
                     cmb.addItem(f"เติม → {t}", t)
@@ -1170,6 +1181,8 @@ class MainWindow(QMainWindow):
                 cmb.currentIndexChanged.connect(on_target)
                 self.bcols.setCellWidget(r, 1, cmb)
                 cmp = QComboBox()
+                cmp.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                cmp.setMinimumContentsLength(4)
                 cmp.addItem("—", None)
                 for t in (a.columns if a is not None else []):
                     cmp.addItem(f"↔ {t}", t)
