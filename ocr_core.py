@@ -279,6 +279,69 @@ def _load_image_frame(path: str, index: int) -> tuple[Image.Image, float]:
     return frame, dpi
 
 
+_TH_MARKS = set("\u0e31\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e")
+_SYMS = set("@%#?!<>&$^~|\\`{}[]*=+")
+
+
+# ฟอนต์ไทยหลายตัวเก็บวรรณยุกต์/สระที่ขยับตำแหน่งไว้ในช่อง Private Use (U+F700–F71A)
+# ดึงข้อความจาก PDF ออกมาแล้วต้องแปลงกลับเป็นอักษรไทยปกติ ไม่งั้นวรรณยุกต์หาย/ค้นหาไม่เจอ
+_TH_PUA = {0xF700: "\u0e10", 0xF701: "\u0e34", 0xF702: "\u0e35", 0xF703: "\u0e36", 0xF704: "\u0e37",
+           0xF705: "\u0e48", 0xF706: "\u0e49", 0xF707: "\u0e4a", 0xF708: "\u0e4b", 0xF709: "\u0e4c",
+           0xF70A: "\u0e48", 0xF70B: "\u0e49", 0xF70C: "\u0e4a", 0xF70D: "\u0e4b", 0xF70E: "\u0e4c",
+           0xF70F: "\u0e0d", 0xF710: "\u0e31", 0xF711: "\u0e4d", 0xF712: "\u0e47", 0xF713: "\u0e48",
+           0xF714: "\u0e49", 0xF715: "\u0e4a", 0xF716: "\u0e4b", 0xF717: "\u0e4c", 0xF718: "\u0e38",
+           0xF719: "\u0e39", 0xF71A: "\u0e3a"}
+
+
+def fix_thai_text_layer(text: str) -> str:
+    """แปลงอักษรไทยช่อง Private Use เป็นอักษรปกติ และ นิคหิต+สระอา (ํา) เป็นสระอำ"""
+    if not text:
+        return text
+    text = text.translate(_TH_PUA)
+    text = re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", text)
+    # ลำดับมาตรฐาน: พยัญชนะ + สระบน/ล่าง + วรรณยุกต์ (บาง PDF เก็บวรรณยุกต์ก่อนสระ เช่น ผ+้+ู)
+    text = re.sub("([\u0e48-\u0e4c])([\u0e31\u0e34-\u0e3a\u0e47])", "\\2\\1", text)
+    return text
+
+
+def text_layer_ok(text: str) -> bool:
+    """ข้อความเดิมใน PDF อ่านได้จริงไหม
+    PDF ราชการหลายฉบับฝังฟอนต์ไทยที่ตารางรหัสเพี้ยน -> ดึงออกมาเป็นอักษรขยะ (เช่น O%/#@ÜÖ@1!1/Ý2o)
+    ถ้าเพี้ยนให้ OCR จากภาพแทน"""
+    text = fix_thai_text_layer(text)
+    chars = [c for c in text if not c.isspace()]
+    n = len(chars)
+    if n < 30:
+        return False
+    def latin_word(c):
+        return c.isalpha() and c < "\u0250"
+    bad = 0
+    for k, c in enumerate(chars):
+        if "\ue000" <= c <= "\uf8ff" or c == "\ufffd" or ord(c) < 32:
+            bad += 1
+        elif "\u0080" <= c <= "\u024f":
+            # ตัวอักษรมีเครื่องหมาย (ä é č) ในภาษายุโรปจริงจะอยู่กลางคำ ล้อมด้วยตัวอักษรละติน
+            # แต่ในข้อความเพี้ยนจะติดกับสัญลักษณ์/ตัวเลข/อักษรไทย เช่น "@ÜÖ@1", "Ý2o"
+            p = chars[k - 1] if k else " "
+            q = chars[k + 1] if k + 1 < n else " "
+            if not (latin_word(p) or p == " ") or not (latin_word(q) or q == " ") or not c.isalpha():
+                bad += 1
+    sym = sum(1 for c in chars if c in _SYMS)
+    # สระบน/ล่าง/วรรณยุกต์ที่ไม่มีพยัญชนะไทยนำหน้า = ลำดับตัวอักษรเพี้ยน
+    orphan, marks, prev = 0, 0, ""
+    for c in text:
+        if c in _TH_MARKS:
+            marks += 1
+            if not ("\u0e01" <= prev <= "\u0e2e" or prev in _TH_MARKS or prev in "\u0e30\u0e32\u0e33\u0e45"):
+                orphan += 1
+        prev = c
+    if bad / n > 0.03 or sym / n > 0.06:
+        return False
+    if marks >= 10 and orphan / marks > 0.15:
+        return False
+    return True
+
+
 def ocr_page(job: dict) -> dict:
     """ประมวลผล 1 หน้า (รันใน worker process)"""
     path, idx = job["path"], job["index"]
@@ -288,10 +351,13 @@ def ocr_page(job: dict) -> dict:
         if job["kind"] == "pdf":
             with pymupdf.open(path) as doc:
                 page = doc[idx]
+                existing = page.get_text("text", sort=True).strip()
+                layer_ok = text_layer_ok(existing)
+                if not layer_ok and len(existing.replace(" ", "").replace("\n", "")) >= 30:
+                    res["bad_layer"] = True  # ข้อความเดิมเพี้ยน: ตอนทำ PDF ค้นหาได้ ให้แทนหน้าด้วยภาพ + ข้อความ OCR
                 if job["use_text_layer"]:
-                    existing = page.get_text("text", sort=True).strip()
-                    if len(existing.replace(" ", "")) >= 30:
-                        res.update(source="text", text=existing)
+                    if layer_ok:
+                        res.update(source="text", text=fix_thai_text_layer(existing))
                         if job.get("tables"):
                             _add_tables(res, lambda: _tables().blocks_from_textlayer(page))
                         return res
@@ -433,7 +499,19 @@ def build_searchable_doc(src: Path, kind: str, pages: list[dict], fontfile: str)
         for pr in pages:
             if pr["source"] != "ocr" or not pr["lines"]:
                 continue
-            _add_text_layer(doc[pr["index"]], pr["lines"], 72.0 / pr["dpi"], font, fontname, fontfile)
+            idx = pr["index"]
+            if pr.get("bad_layer"):
+                # หน้าที่ข้อความเดิมเพี้ยน: ถ้าเก็บไว้ คัดลอก/ค้นหาจะได้อักษรขยะปนมา -> แทนด้วยภาพหน้า + ข้อความ OCR
+                old = doc[idx]
+                pix = old.get_pixmap(dpi=pr["dpi"], alpha=False)
+                new = doc.new_page(pno=idx, width=old.rect.width, height=old.rect.height)
+                new.insert_image(new.rect, stream=pix.tobytes("jpeg", jpg_quality=85))
+                scale = new.rect.width / pix.width
+                del new, old
+                doc.delete_page(idx + 1)
+                _add_text_layer(doc[idx], pr["lines"], scale, font, fontname, fontfile)
+                continue
+            _add_text_layer(doc[idx], pr["lines"], 72.0 / pr["dpi"], font, fontname, fontfile)
     else:
         doc = pymupdf.open()
         for pr in pages:

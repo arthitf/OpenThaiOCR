@@ -23,7 +23,7 @@ def main():
     import ocr_core
 
     APP = "OpenThai OCR"
-    VERSION = "1.8.0"
+    VERSION = "1.8.1"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
@@ -796,6 +796,23 @@ def selftest(out_path: str) -> int:
     except Exception as e:  # noqa: BLE001
         ok = False
         report.append(f"ERROR wordseg {type(e).__name__}: {e}\n{traceback.format_exc()}")
+    # PDF ที่ฟอนต์ไทยรหัสเพี้ยน: ข้อความเดิมอ่านไม่ได้ ต้องไม่ใช้ (ให้ OCR แทน)
+    try:
+        import pymupdf
+        garb = "O%/#@UO@1!1/Y2o&NoO2@1a?Oa@%O@1N1?0ONOO&N@QBOYN@0NwAPo&1>O@12@$@1e2B NwAPo&1>O@12@$@1e2B"
+        garb = garb.replace("U", "\u00dc").replace("Y", "\u00dd").replace("B", "\u00df").replace("e", "\u00e8")
+        d = pymupdf.open()
+        d.new_page().insert_text((40, 60), garb, fontsize=9)
+        layer = d[0].get_text("text").strip()
+        thai = "สำนักงานหลักประกันสุขภาพแห่งชาติ เขต ๘ อุดรธานี ขอแจ้งผลการตรวจสอบเวชระเบียน ประจำปี"
+        hit = (not ocr_core.text_layer_ok(layer)) and ocr_core.text_layer_ok(thai) and \
+            ocr_core.text_layer_ok("National Health Security Office, audit@nhso.go.th, José, 50% done.") and \
+            ocr_core.fix_thai_text_layer("\u0e1c\uf70b\u0e39\u0e1b\uf70a\u0e27\u0e22 \u0e19\uf70b\u0e4d\u0e32") == "ผู้ป่วย น้ำ"
+        ok &= hit
+        report.append(f"{'OK ' if hit else 'MISS'} garbled-text-layer detection")
+    except Exception as e:  # noqa: BLE001
+        ok = False
+        report.append(f"ERROR garbled {type(e).__name__}: {e}\n{traceback.format_exc()}")
     # เขียนไฟล์ผลลัพธ์ทุกรูปแบบด้วยโปรแกรมที่แพ็กแล้ว (Word / Excel / txt / PDF)
     try:
         import tempfile

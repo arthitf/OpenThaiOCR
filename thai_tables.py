@@ -374,6 +374,15 @@ def blocks_from_textlayer(page) -> list[dict]:
             if t:
                 blocks.append({"type": "text", "text": t, "y": r.y0})
     blocks.sort(key=lambda b: b["y"])
+    try:  # อักษรไทยช่อง Private Use (วรรณยุกต์ขยับตำแหน่ง) -> อักษรปกติ
+        from ocr_core import fix_thai_text_layer as fx
+        for b in blocks:
+            if b["type"] == "text":
+                b["text"] = fx(b["text"])
+            else:
+                b["rows"] = [[fx(c) for c in r] for r in b["rows"]]
+    except ImportError:
+        pass
     return blocks
 
 

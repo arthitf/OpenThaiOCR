@@ -402,7 +402,8 @@ def find_pii_on_page(page: pymupdf.Page, kinds: set[str], keywords: list[str],
     out: list[tuple[list, str]] = []
     rot = page.rotation_matrix
     existing = page.get_text("text")
-    if len(existing.replace(" ", "").replace("\n", "")) >= 30:
+    from ocr_core import text_layer_ok
+    if text_layer_ok(existing):
         for line in existing.splitlines():
             for s, e, kind in find_pii(line, kinds, keywords):
                 frag = line[s:e]

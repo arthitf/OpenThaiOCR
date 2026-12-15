@@ -466,8 +466,12 @@ class EditorTab:
         page = self.doc[self.page]
         unrot = pymupdf.Rect(rect * page.derotation_matrix).normalize() if page.rotation else rect
         existing = page.get_text("text", clip=unrot, sort=True).strip()
-        if len(existing.replace(" ", "").replace("\n", "")) >= 2:
-            self.show_grabbed(existing, "ข้อความเดิมใน PDF")
+        from ocr_core import text_layer_ok
+        short = len(existing.replace(" ", "").replace("\n", ""))
+        # ส่วนเล็ก ๆ (< 30 ตัว) ตรวจด้วยการต่อซ้ำ ให้เกณฑ์สัดส่วนอักษรเพี้ยนยังใช้ได้
+        if short >= 2 and text_layer_ok(existing if short >= 30 else (existing + " ") * (30 // short + 1)):
+            from ocr_core import fix_thai_text_layer
+            self.show_grabbed(fix_thai_text_layer(existing), "ข้อความเดิมใน PDF")
             return
         # ภาพสแกน: ตัดเฉพาะส่วนที่ลาก แล้ว OCR (หาตารางให้ด้วย)
         from PIL import Image
