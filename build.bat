@@ -101,9 +101,6 @@ copy /y "README_TH.txt" "dist\OpenThaiOCR\" >nul 2>&1
 
 rem ---- ลดขนาด: ตัดส่วนอ่านวิดีโอของ OpenCV ที่โปรแกรมนี้ไม่ใช้
 del /q "dist\OpenThaiOCR\_internal\cv2\opencv_videoio_ffmpeg*.dll" >nul 2>&1
-rem ---- ลดขนาด: OpenVINO ใช้แค่ CPU -> ตัดไดรเวอร์ NPU/GPU และตัวแปลงโมเดล TensorFlow/PyTorch/Paddle/JAX/GGUF
-rem      และโมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF (pymupdf\layout) ที่โปรแกรมไม่ใช้ — ลบทุกที่ในโฟลเดอร์ (PyInstaller อาจวางซ้ำ)
-powershell -NoProfile -Command "$n=@('openvino_intel_npu_*','openvino_intel_gpu_plugin*','openvino_tensorflow_frontend*','openvino_tensorflow_lite_frontend*','openvino_pytorch_frontend*','openvino_paddle_frontend*','openvino_jax_frontend*','openvino_gguf_frontend*','openvino.lib'); $f=Get-ChildItem 'dist\OpenThaiOCR' -Recurse -File -Include $n; $f | ForEach-Object { '  ลบ ' + $_.FullName.Substring((Get-Location).Path.Length+1) + ' ' + [math]::Round($_.Length/1MB,1) + ' MB' }; $f | Remove-Item -Force"
-del /q "dist\OpenThaiOCR\_internal\openvino\libs\cache.json" >nul 2>&1
-for %%d in (pytorch tensorflow paddle jax) do rmdir /s /q "dist\OpenThaiOCR\_internal\openvino\frontend\%%d" >nul 2>&1
-rmdir /s /q "dist\OpenThaiOCR\_internal\pymupdf\layout" >nul 2>&1
+rem ---- size: OpenVINO runs on CPU only -> drop NPU/GPU plugins and TF/PyTorch/Paddle/JAX/GGUF frontends,
+rem      plus PyMuPDF layout models (unused). Search the whole folder (PyInstaller may place copies elsewhere).
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\trim_win.ps1 "dist\OpenThaiOCR"
