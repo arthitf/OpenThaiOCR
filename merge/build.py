@@ -49,7 +49,8 @@ icon = {"Windows": "assets/app_icon.ico", "Darwin": "assets/app_icon.icns"}.get(
 args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
         "--name", NAME, "--add-data", f"assets{SEP}assets", "--add-data", f"README_TH.txt{SEP}.",
         "--collect-submodules", "_polars_runtime_32", "--collect-binaries", "_polars_runtime_32",
-        "--hidden-import", "fastexcel"]
+        "--hidden-import", "fastexcel", "--collect-submodules", "rapidfuzz",
+        "--hidden-import", "cryptography.hazmat.primitives.ciphers.aead"]
 for m in excludes:
     args += ["--exclude-module", m]
 if icon:
@@ -65,7 +66,53 @@ print(" ".join(args))
 subprocess.check_call(args)
 
 dist = HERE / "dist"
-# 3) ห่อเป็นไฟล์แจก
+
+# 3) ตัดส่วนของ Qt ที่โปรแกรมไม่ได้ใช้ออก ให้ไฟล์แจกเล็กลง (ทดสอบซ้ำด้วย self-test ใน CI ทุกระบบ)
+PRUNE = [
+    # ไฟล์แปลภาษาของ Qt (ข้อความในโปรแกรมเป็นภาษาไทยอยู่แล้ว)
+    "PySide6/Qt/translations", "PySide6/translations",
+    # OpenGL ซอฟต์แวร์ / Direct3D compiler (Windows) — หน้าจอแบบ Widgets ไม่ใช้
+    "opengl32sw.dll", "d3dcompiler_47.dll",
+    # โมดูล Qt ที่ไม่ได้ใช้: เครือข่าย, OpenGL, SVG, PDF, QML/Quick, Wayland, EGLFS
+    "Qt6Network", "Qt6OpenGL", "Qt6Svg", "Qt6Pdf", "Qt6Qml", "Qt6Quick", "Qt6VirtualKeyboard",
+    "libQt6Network", "libQt6OpenGL", "libQt6Svg", "libQt6Pdf", "libQt6Qml", "libQt6Quick",
+    "libQt6WaylandClient", "libQt6WlShellIntegration", "libQt6EglFs",
+    "QtNetwork.framework", "QtOpenGL.framework", "QtSvg.framework", "QtPdf.framework",
+    "QtQml.framework", "QtQuick.framework",
+    # plugin ที่ไม่ใช้
+    "plugins/iconengines", "plugins/generic", "plugins/networkinformation", "plugins/tls",
+    "plugins/egldeviceintegrations", "plugins/wayland-decoration-client", "plugins/wayland-graphics-integration-client",
+    "plugins/wayland-shell-integration", "plugins/xcbglintegrations", "plugins/platformthemes",
+    "platforms/libqeglfs", "platforms/libqlinuxfb", "platforms/libqvnc", "platforms/libqwayland",
+    "platforms/libqvkkhrdisplay", "platforms/libqminimalegl",
+    # ไลบรารี GTK ที่ติดมากับ platformtheme ของ Linux
+    "libgtk-3.so", "libgdk-3.so",
+]
+KEEP_IMAGEFORMATS = ("qico", "qjpeg")   # .ico ของหน้าต่าง Windows
+
+
+def prune(root: Path) -> int:
+    removed = 0
+    for path in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if not path.exists():
+            continue
+        rel = path.relative_to(root).as_posix()
+        hit = any(rel.endswith(pat) or ("/" + pat) in ("/" + rel) or path.name.startswith(pat) for pat in PRUNE)
+        if not hit and "/imageformats/" in "/" + rel and path.is_file():
+            hit = not any(k in path.name for k in KEEP_IMAGEFORMATS)
+        if hit:
+            size = sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else path.stat().st_size
+            removed += size
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    return removed
+
+
+app_root = dist / (f"{NAME}.app" if platform.system() == "Darwin" else NAME)
+print(f"pruned {prune(app_root) / 1e6:.1f} MB")
+if platform.system() == "Darwin":   # แก้ไฟล์ใน .app แล้วต้องเซ็นใหม่ (ad-hoc) ไม่งั้นลายเซ็นเสีย
+    subprocess.check_call(["codesign", "--force", "--deep", "--sign", "-", str(app_root)])
+
+# 4) ห่อเป็นไฟล์แจก
 if platform.system() == "Windows":
     shutil.make_archive(str(dist / f"{NAME}_win"), "zip", dist, NAME)
     iscc = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Inno Setup 6" / "ISCC.exe"

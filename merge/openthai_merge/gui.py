@@ -9,16 +9,17 @@ import traceback
 
 import polars as pl
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSettings, Qt, QThread, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
+from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox,
-                               QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton,
+                               QFileDialog, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
                                QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QTableView, QTableWidget, QTableWidgetItem,
                                QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
 from . import APP_NAME, APP_NAME_TH, CREDIT, __version__
 from . import engine as E
 from . import theme as T
-from .widgets import JOIN_EXPLAIN, JOIN_SHORT, KEY_EXPLAIN, ExampleCanvas, HelpDialog, JoinTile
+from .protect import METHODS as PROTECT_METHODS, ProtectSpec
+from .widgets import JOIN_EXPLAIN, JOIN_SHORT, KEY_EXPLAIN, ExampleCanvas, HelpDialog, JoinTile, ProtectDialog
 
 PREVIEW_ROWS = 200
 FILE_FILTER = "ไฟล์ตาราง (*.xlsx *.xlsm *.xlsb *.xls *.ods *.csv *.txt *.tsv);;ทุกไฟล์ (*)"
@@ -70,6 +71,28 @@ class Worker(QThread):
             self.failed.emit("หน่วยความจำไม่พอสำหรับข้อมูลชุดนี้ — ลองเลือกคอลัมน์จาก B ให้น้อยลง หรือบันทึกเป็น CSV", "")
         except Exception as e:  # noqa: BLE001  ไม่กลืน error เงียบ
             self.failed.emit(f"เกิดข้อผิดพลาดที่ไม่คาดคิด: {type(e).__name__}: {e}", traceback.format_exc())
+
+
+# ---------------------------------------------------------------- ไฟล์ล่าสุด
+
+
+def recent_files(settings: QSettings) -> list[str]:
+    return recent_files_key(settings, "recent_files")
+
+
+def recent_files_key(settings: QSettings, key: str) -> list[str]:
+    v = settings.value(key, [])
+    if isinstance(v, str):
+        v = [v]
+    return [x for x in (v or []) if isinstance(x, str)]
+
+
+def add_recent(settings: QSettings, path: str, key: str = "recent_files", n: int = 10):
+    v = settings.value(key, [])
+    v = [v] if isinstance(v, str) else list(v or [])
+    p = os.path.abspath(path)
+    v = [p] + [x for x in v if x != p]
+    settings.setValue(key, v[:n])
 
 
 # ---------------------------------------------------------------- ส่วนประกอบ
@@ -138,7 +161,9 @@ class FilePanel(QFrame):
         self.setObjectName("Card")
         self.side, self.settings = side, settings
         self.path: str | None = None
+        self.paths: list[str] = []
         self.df: pl.DataFrame | None = None
+        self.load_warnings: list[str] = []
         self._worker = None
         self._pending = False
         self._suppress = False
@@ -162,13 +187,23 @@ class FilePanel(QFrame):
         lay.addLayout(head)
 
         self.btn = QPushButton("เลือกไฟล์…")
+        self.btn.setToolTip("เลือกได้หลายไฟล์พร้อมกัน (รูปแบบเดียวกัน) — จะต่อกันเป็นตารางเดียว")
         self.btn.clicked.connect(self.choose)
+        self.more = QToolButton()
+        self.more.setObjectName("More")
+        self.more.setText("▾")
+        self.more.setToolTip("เพิ่มไฟล์ต่อท้าย / ไฟล์ที่เปิดล่าสุด")
+        self.more.setPopupMode(QToolButton.InstantPopup)
+        self.menu = QMenu(self)
+        self.menu.aboutToShow.connect(self._build_menu)
+        self.more.setMenu(self.menu)
         self.name = QLabel("ยังไม่ได้เลือกไฟล์")
         self.name.setObjectName("Muted")
         self.name.setMinimumWidth(40)
         self.name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         row = QHBoxLayout()
         row.addWidget(self.btn)
+        row.addWidget(self.more)
         row.addWidget(self.name, 1)
         lay.addLayout(row)
 
@@ -241,27 +276,67 @@ class FilePanel(QFrame):
     def dropEvent(self, ev):
         self._drop_hover(False)
         urls = [u.toLocalFile() for u in ev.mimeData().urls() if u.isLocalFile()]
+        urls = [u for u in urls if os.path.isfile(u)]
         if urls:
-            self.open_path(urls[0])
+            self.open_paths(sorted(urls))
 
     def choose(self):
         start = self.settings.value("last_dir", os.path.expanduser("~"))
-        p, _ = QFileDialog.getOpenFileName(self, f"เลือกไฟล์ {self.side}", start, FILE_FILTER)
-        if p:
-            self.open_path(p)
+        ps, _ = QFileDialog.getOpenFileNames(self, f"เลือกไฟล์ {self.side} (เลือกได้หลายไฟล์)", start, FILE_FILTER)
+        if ps:
+            self.open_paths(sorted(ps))
+
+    def add_files(self):
+        start = self.settings.value("last_dir", os.path.expanduser("~"))
+        ps, _ = QFileDialog.getOpenFileNames(self, f"เพิ่มไฟล์ต่อท้าย {self.side}", start, FILE_FILTER)
+        if ps:
+            self.open_paths(self.paths + [p for p in sorted(ps) if p not in self.paths], keep_options=True)
+
+    def _build_menu(self):
+        self.menu.clear()
+        act = self.menu.addAction("เพิ่มไฟล์ต่อท้าย…")
+        act.setEnabled(bool(self.paths))
+        act.triggered.connect(self.add_files)
+        self.menu.addSeparator()
+        recent = [p for p in recent_files(self.settings) if os.path.isfile(p)]
+        if not recent:
+            a = self.menu.addAction("(ยังไม่มีไฟล์ที่เปิดล่าสุด)")
+            a.setEnabled(False)
+        for p in recent:
+            a = self.menu.addAction(os.path.basename(p))
+            a.setToolTip(p)
+            a.triggered.connect(lambda _=False, p=p: self.open_paths([p]))
+        if recent:
+            self.menu.addSeparator()
+            self.menu.addAction("ล้างรายการล่าสุด").triggered.connect(lambda: self.settings.setValue("recent_files", []))
 
     def open_path(self, path: str):
+        self.open_paths([path])
+
+    def open_paths(self, paths: list[str], keep_options: bool = False):
         try:
-            E.file_kind(path)
-            sheets = E.list_sheets(path)
+            for p in paths:
+                E.file_kind(p)
+            sheets = E.list_sheets(paths[0])
         except E.MergeError as e:
             self.error.emit(str(e), "")
             return
-        self.settings.setValue("last_dir", os.path.dirname(path))
-        self.path = path
-        self.name.setText(os.path.basename(path))
+        self.settings.setValue("last_dir", os.path.dirname(paths[0]))
+        for p in paths:
+            add_recent(self.settings, p)
+        self.paths = list(paths)
+        self.path = paths[0]
+        if len(paths) == 1:
+            self.name.setText(os.path.basename(paths[0]))
+        else:
+            self.name.setText(f"{len(paths)} ไฟล์: " + ", ".join(os.path.basename(p) for p in paths[:3])
+                              + (" …" if len(paths) > 3 else ""))
         self.name.setStyleSheet(f"font-weight: bold; color: {T.P['TEXT']}; background: transparent;")
-        self.name.setToolTip(path)
+        self.name.setToolTip("\n".join(paths))
+        if keep_options:
+            self._set_controls(True)
+            self._reload()
+            return
         self._suppress = True
         self.sheet.clear()
         self.sheet.addItems(sheets)
@@ -280,8 +355,8 @@ class FilePanel(QFrame):
         self._pending = False
         self._set_badge("กำลังอ่าน…")
         self.busy.emit(True)
-        self._worker = Worker(E.load_table, self.path, self.sheet.currentText() or None, self.header.value(),
-                              parent=self)
+        self._worker = Worker(E.load_tables, list(self.paths), self.sheet.currentText() or None,
+                              self.header.value(), parent=self)
         self._worker.done.connect(self._on_loaded)
         self._worker.failed.connect(self._on_failed)
         self._worker.finished.connect(self._after)
@@ -292,7 +367,8 @@ class FilePanel(QFrame):
         if self._pending:
             self._reload()
 
-    def _on_loaded(self, df):
+    def _on_loaded(self, out):
+        df, self.load_warnings = out
         self.df = df
         self.model.set_frame(df)
         self.stack.setCurrentIndex(1)
@@ -300,7 +376,8 @@ class FilePanel(QFrame):
         for i in range(min(df.width, 60)):  # ไฟล์กว้างมากไม่ต้องวัดทุกคอลัมน์
             self.view.resizeColumnToContents(i)
             hh.resizeSection(i, max(60, min(hh.sectionSize(i), 220)))
-        self._set_badge(f"{df.height:,} แถว · {df.width} คอลัมน์")
+        self._set_badge(f"{df.height:,} แถว · {df.width} คอลัมน์" + (" ⚠" if self.load_warnings else ""))
+        self.badge.setToolTip("\n".join(self.load_warnings))
         self.loaded.emit()
 
     def _on_failed(self, msg, detail):
@@ -310,6 +387,66 @@ class FilePanel(QFrame):
         self._set_badge("อ่านไม่ได้")
         self.loaded.emit()
         self.error.emit(msg, detail)
+
+
+class KeyOptions(QStackedWidget):
+    """ช่อง "ตัวเลือก" ของ key — เปลี่ยนตามชนิด key"""
+    changed = Signal()
+
+    def __init__(self, b_columns: list[str]):
+        super().__init__()
+        self.zero = QSpinBox()
+        self.zero.setRange(0, 30)
+        self.zero.setSpecialValueText("ตัด 0 นำหน้า")
+        self.zero.setPrefix("เติม 0 ครบ ")
+        self.zero.setSuffix(" หลัก")
+        self.zero.setToolTip("ตัด 0 นำหน้า = 04223 กับ 4223 ถือว่าตรงกัน\nใส่จำนวนหลัก = เติม 0 ข้างหน้าให้ครบ เช่น 5 หลัก → 04223")
+        self.days = QSpinBox()
+        self.days.setRange(0, 3650)
+        self.days.setSpecialValueText("ตรงวันพอดี")
+        self.days.setPrefix("± ")
+        self.days.setSuffix(" วัน")
+        self.days.setToolTip("ยอมให้วันที่ใน A และ B ต่างกันได้ไม่เกินกี่วัน\nถ้ามีหลายแถวในช่วง จะเลือกวันที่ใกล้ที่สุดก่อน")
+        self.end = QComboBox()
+        self.end.addItems(b_columns)
+        self.end.setToolTip("คอลัมน์วันสิ้นสุดใน B (คอลัมน์ใน B ของแถวนี้ = วันเริ่ม)\nวันสิ้นสุดว่าง = ยังมีผลอยู่")
+        for c in b_columns:   # เดาคอลัมน์วันสิ้นสุด
+            if re.search(r"END|EXP|สิ้นสุด|หมดอายุ|TO$", c, re.I):
+                self.end.setCurrentText(c)
+                break
+        self.thr = QSpinBox()
+        self.thr.setRange(50, 100)
+        self.thr.setValue(85)
+        self.thr.setPrefix("ความเหมือน ≥ ")
+        self.thr.setSuffix(" %")
+        self.thr.setToolTip("คะแนนความเหมือนของชื่อขั้นต่ำ (100 = ต้องตรงพอดี)\nแถวที่จับคู่ด้วยชื่อใกล้เคียงจะมีคอลัมน์คะแนนให้ตรวจซ้ำ")
+        self.none = QLabel("—")
+        self.none.setAlignment(Qt.AlignCenter)
+        self.none.setObjectName("Muted")
+        for w in (self.zero, self.days, self.end, self.thr, self.none):
+            self.addWidget(w)
+        for w in (self.zero, self.days, self.thr):
+            w.valueChanged.connect(self.changed)
+        self.end.currentIndexChanged.connect(self.changed)
+        self.set_kind("digits")
+
+    def set_kind(self, kind: str):
+        page = {"digits": self.zero, "date": self.days, "date_range": self.end, "fuzzy": self.thr}.get(kind, self.none)
+        self.setCurrentWidget(page)
+
+    def load(self, p: E.KeyPair):
+        self.zero.setValue(p.width)
+        self.days.setValue(p.tolerance)
+        if p.col_b2:
+            self.end.setCurrentText(p.col_b2)
+        self.thr.setValue(p.threshold)
+
+    def fill(self, p: E.KeyPair) -> E.KeyPair:
+        p.width = self.zero.value() if p.kind == "digits" else 0
+        p.tolerance = self.days.value() if p.kind == "date" else 0
+        p.col_b2 = self.end.currentText() if p.kind == "date_range" else None
+        p.threshold = self.thr.value() if p.kind == "fuzzy" else 85
+        return p
 
 
 # ---------------------------------------------------------------- เดา key
@@ -365,6 +502,14 @@ class MainWindow(QMainWindow):
         self._busy_count = 0
         self._auto_reason: dict = {}
         self._auto_unchecked: set = set()
+        self._pending_template: dict | None = None
+        saved = self.settings.value("protect_columns", "")
+        try:
+            import json as _json
+            cols = _json.loads(saved) if saved else {}
+        except ValueError:
+            cols = {}
+        self.protect = ProtectSpec({k: v for k, v in cols.items() if v in PROTECT_METHODS})
         self.last_error = ""
         self.tiles = {}
 
@@ -396,7 +541,7 @@ class MainWindow(QMainWindow):
         # ---- ① key
         g1, l1, _ = card("① จับคู่ด้วยคอลัมน์", self.help)
         self.keys = QTableWidget(0, 5)
-        self.keys.setHorizontalHeaderLabels(["คอลัมน์ใน A", "คอลัมน์ใน B", "ชนิด key", "เลข 0 นำหน้า", ""])
+        self.keys.setHorizontalHeaderLabels(["คอลัมน์ใน A", "คอลัมน์ใน B", "ชนิด key", "ตัวเลือก", ""])
         hh = self.keys.horizontalHeader()
         for i in range(3):
             hh.setSectionResizeMode(i, QHeaderView.Stretch)
@@ -472,11 +617,11 @@ class MainWindow(QMainWindow):
 
         # ---- ③ คอลัมน์จาก B
         self.g3, l3, _ = card("③ คอลัมน์ที่ดึงจาก B", self.help)
-        self.bcols = QTableWidget(0, 2)
-        self.bcols.setHorizontalHeaderLabels(["คอลัมน์ใน B", "ใส่ลงใน"])
+        self.bcols = QTableWidget(0, 3)
+        self.bcols.setHorizontalHeaderLabels(["คอลัมน์ใน B", "ใส่ลงใน", "เทียบค่า"])
         bh = self.bcols.horizontalHeader()
-        bh.setSectionResizeMode(0, QHeaderView.Stretch)
-        bh.setSectionResizeMode(1, QHeaderView.Stretch)
+        for i in range(3):
+            bh.setSectionResizeMode(i, QHeaderView.Stretch)
         self.bcols.verticalHeader().setVisible(False)
         self.bcols.verticalHeader().setDefaultSectionSize(30)
         self.bcols.setSelectionMode(QAbstractItemView.NoSelection)
@@ -489,7 +634,16 @@ class MainWindow(QMainWindow):
         self.chk_over.setToolTip("ปกติจะเติมเฉพาะช่องที่ว่างของ A\nถ้าติ๊ก จะใช้ค่าจาก B แทนค่าเดิมทุกช่องที่ B มีข้อมูล\n"
                                  "ช่องที่ถูกเติม/เขียนทับจะระบายสีเขียวในไฟล์ Excel")
         self.chk_over.toggled.connect(self._invalidate)
-        l3.addWidget(self.chk_over)
+        self.chk_cmp = QCheckBox("เทียบค่ากับ A (ขั้นสูง)")
+        self.chk_cmp.setToolTip("แสดงคอลัมน์ \"เทียบค่า\" — ตรวจว่าแถวที่จับคู่ได้ มีค่าใน B ตรงกับ A ไหม\n"
+                                "เช่น ยอดเบิก (A) กับยอดจ่าย (B), หน่วยบริการ (A) กับ HMAIN (B)")
+        self.chk_cmp.setChecked(self.settings.value("show_compare", "false") == "true")
+        self.chk_cmp.toggled.connect(self._toggle_compare)
+        ov = QHBoxLayout()
+        ov.addWidget(self.chk_over)
+        ov.addWidget(self.chk_cmp)
+        ov.addStretch(1)
+        l3.addLayout(ov)
         r3 = QHBoxLayout()
         for txt, on in (("ทั้งหมด", True), ("ไม่เลือก", False)):
             b = QPushButton(txt)
@@ -531,19 +685,31 @@ class MainWindow(QMainWindow):
         self.btn_xlsx = QPushButton("บันทึกเป็น Excel…")
         self.btn_xlsx.setObjectName("Accent")
         self.btn_xlsx.clicked.connect(lambda: self.save("xlsx"))
+        self.btn_protect = QPushButton("ปกป้องข้อมูล…")
+        self.btn_protect.setToolTip("เข้ารหัส / แปลงเป็นรหัสแทน / ปิดบังบางส่วน คอลัมน์ที่มีข้อมูลส่วนบุคคลในไฟล์ผลลัพธ์")
+        self.btn_protect.clicked.connect(self.edit_protect)
+        self.btn_protect.setObjectName("Link")
+        self.btn_protect.setCursor(Qt.PointingHandCursor)
         r4.addWidget(self.btn_check)
         r4.addStretch(1)
-        r4.addWidget(self.btn_csv)
-        r4.addWidget(self.btn_xlsx)
+        r4.addWidget(self.btn_protect)
         l4.addLayout(r4)
+        r5 = QHBoxLayout()
+        r5.addStretch(1)
+        r5.addWidget(self.btn_csv)
+        r5.addWidget(self.btn_xlsx)
+        l4.addLayout(r5)
 
         bottom = QWidget()
         bo = QHBoxLayout(bottom)
         bo.setContentsMargins(0, 0, 0, 0)
         bo.setSpacing(10)
-        bo.addWidget(left, 43)
-        bo.addWidget(self.g3, 22)
-        bo.addWidget(g4, 35)
+        bo.addWidget(left, 42)
+        bo.addWidget(self.g3, 24)
+        bo.addWidget(g4, 34)
+        self._bottom_layout = bo
+        if self.chk_cmp.isChecked():
+            self._toggle_compare(True)
 
         split = self.split = QSplitter(Qt.Vertical)
         split.setHandleWidth(10)
@@ -571,8 +737,9 @@ class MainWindow(QMainWindow):
         self.btn_cancel.hide()
         self._cancel_flag = False
         foot.addWidget(credit)
-        foot.addStretch(1)
-        foot.addWidget(self.status)
+        self.status.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.status.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        foot.addWidget(self.status, 1)
         foot.addSpacing(6)
         foot.addWidget(self.progress)
         foot.addWidget(self.btn_cancel)
@@ -588,6 +755,13 @@ class MainWindow(QMainWindow):
         self._sized = False
         self.refresh_guide()
         self._update_buttons()
+        self._update_protect_label()
+        for keys, fn in (("Ctrl+O", self.pa.choose), ("Ctrl+Shift+O", self.pb.choose),
+                         ("F5", lambda: self.check()), ("Ctrl+Return", lambda: self.check()),
+                         ("Ctrl+S", lambda: self.save("xlsx")), ("Ctrl+Shift+S", lambda: self.save("csv")),
+                         ("Ctrl+T", self.save_template), ("Ctrl+Shift+T", self.open_template),
+                         ("F1", self.help), ("Escape", self.cancel_work)):
+            QShortcut(QKeySequence(keys), self, activated=fn)
 
     def showEvent(self, ev):
         super().showEvent(ev)
@@ -619,11 +793,21 @@ class MainWindow(QMainWindow):
         tv.addWidget(s)
         h.addLayout(tv)
         h.addStretch(1)
-        for txt, fn in (("คู่มือ", self.help), ("เกี่ยวกับ", self.about)):
-            b = QPushButton(txt)
+        self.tpl_menu = QMenu(self)
+        self.tpl_menu.aboutToShow.connect(self._build_tpl_menu)
+        tools = QMenu(self)
+        tools.addAction("ถอดรหัสไฟล์…", self.decrypt_dialog)
+        tools.addSeparator()
+        tools.addAction("ปุ่มลัดบนคีย์บอร์ด", self.show_shortcuts)
+        tools.addAction("เกี่ยวกับโปรแกรม", self.about)
+        for txt, fn, menu in (("แม่แบบ", None, self.tpl_menu), ("เครื่องมือ", None, tools), ("คู่มือ", self.help, None)):
+            b = QPushButton(txt + (" ▾" if menu else ""))
             b.setObjectName("Link")
             b.setCursor(Qt.PointingHandCursor)
-            b.clicked.connect(fn)
+            if menu:
+                b.clicked.connect(lambda _=False, b=b, m=menu: m.exec(b.mapToGlobal(b.rect().bottomLeft())))
+            else:
+                b.clicked.connect(fn)
             h.addWidget(b)
         h.addSpacing(12)
         self.theme_group = QButtonGroup(self)
@@ -727,7 +911,13 @@ class MainWindow(QMainWindow):
             dm = self.dup.currentData()
             if dm != "all":
                 extra.append(f"key ซ้ำใน B → {E.DUP_MODES[dm]}")
-            fills = [(n, t) for n, (chk, t) in self._bcol_state().items() if chk == Qt.Checked and t]
+            bst = self._bcol_state()
+            fills = [(n, t) for n, (chk, t, _c) in bst.items() if chk == Qt.Checked and t]
+            if self.chk_cmp.isChecked():
+                for n, (_k, _t, cv) in list(bst.items())[:4]:
+                    if cv:
+                        extra.append(f"เทียบ {html.escape(n)} (B) กับ {html.escape(cv)} (A) "
+                                     f"<span style='background:#FFE0B2; color:#14212B'>&nbsp;ไม่ตรง = สีส้ม&nbsp;</span>")
             for n, t in fills[:4]:
                 extra.append(f"{html.escape(n)} (B) → {'เขียนทับ' if self.chk_over.isChecked() else 'เติมช่องว่าง'}"
                              f"ใน {html.escape(t)} (A) <span style='background:{c['SEL']}'>&nbsp;สีเขียว&nbsp;</span>")
@@ -750,6 +940,8 @@ class MainWindow(QMainWindow):
     def _panel_busy(self, on: bool):
         self._busy_count = max(0, self._busy_count + (1 if on else -1))
         self._update_buttons()
+        if not on and self._pending_template is not None:
+            self._try_apply_template()   # แม่แบบที่รอไฟล์อ่านเสร็จ (เช่น เปลี่ยนแถวหัวตาราง)
 
     def _main_busy(self):
         return self._worker is not None and self._worker.isRunning()
@@ -817,6 +1009,7 @@ class MainWindow(QMainWindow):
         self._update_buttons()
         if a is not None and b is not None:
             self.status.setText("พร้อมแล้ว — ตรวจ key แล้วกด \"ตรวจสอบการจับคู่\"")
+        self._try_apply_template()
 
     def _pick_pair(self, used: list[E.KeyPair]) -> tuple[str, str, str]:
         """เลือกคู่คอลัมน์ให้อัตโนมัติ: หาจากชื่อคอลัมน์ และจากค่าข้างในที่ตรงกัน แล้วเลือกคู่ที่
@@ -857,11 +1050,7 @@ class MainWindow(QMainWindow):
         for k, v in E.KEY_TYPES.items():
             kind.addItem(v, k)
             kind.setItemData(kind.count() - 1, KEY_EXPLAIN[k], Qt.ToolTipRole)
-        w = QSpinBox()
-        w.setRange(0, 30)
-        w.setSpecialValueText("ตัดทิ้ง")
-        w.setSuffix(" หลัก")
-        w.setToolTip("ตัดทิ้ง = 04223 กับ 4223 ถือว่าตรงกัน\nใส่จำนวนหลัก = เติม 0 ข้างหน้าให้ครบ เช่น 5 หลัก → 04223")
+        opt = KeyOptions(list(b.columns))
         rm = QToolButton()
         rm.setObjectName("Del")
         rm.setText("✕")
@@ -870,7 +1059,7 @@ class MainWindow(QMainWindow):
         if pair:
             ca.setCurrentText(pair.col_a)
             cb.setCurrentText(pair.col_b)
-            w.setValue(pair.width)
+            opt.load(pair)
         else:
             col_a, col_b, pair_why = self._pick_pair(self.current_pairs(validate=False))
             ca.setCurrentText(col_a)
@@ -881,30 +1070,31 @@ class MainWindow(QMainWindow):
             k, why = detect_kind(a, ca.currentText(), b, cb.currentText())
             kind.setCurrentIndex(max(0, kind.findData(k)))
             self._auto_reason[id(kind)] = "; ".join(x for x in (pair_why, why) if x)
-        w.setEnabled(kind.currentData() == "digits")
+        opt.set_kind(kind.currentData())
 
-        def redetect(_=None, ca=ca, cb=cb, kind=kind):
-            if self.pa.df is not None and self.pb.df is not None:
+        def redetect(_=None, ca=ca, cb=cb, kind=kind, opt=opt):
+            if self.pa.df is not None and self.pb.df is not None and kind.currentData() not in E.SPECIAL_KINDS:
                 k, why = detect_kind(self.pa.df, ca.currentText(), self.pb.df, cb.currentText())
                 kind.blockSignals(True)
                 kind.setCurrentIndex(max(0, kind.findData(k)))
                 kind.blockSignals(False)
-                w.setEnabled(k == "digits")
+                opt.set_kind(k)
                 self._auto_reason[id(kind)] = why
             self._rebuild_bcols()
             self._invalidate()
 
-        def manual_kind(_=None, kind=kind, w=w):
-            w.setEnabled(kind.currentData() == "digits")
+        def manual_kind(_=None, kind=kind, opt=opt):
+            opt.set_kind(kind.currentData())
             self._auto_reason.pop(id(kind), None)
+            self._rebuild_bcols()
             self._invalidate()
 
         ca.currentIndexChanged.connect(redetect)
         cb.currentIndexChanged.connect(redetect)
         kind.currentIndexChanged.connect(manual_kind)
-        w.valueChanged.connect(self._invalidate)
+        opt.changed.connect(lambda: (self._rebuild_bcols(), self._invalidate()))
         rm.clicked.connect(lambda *_, rm=rm: self._remove_key(rm))
-        for c, wid in enumerate((ca, cb, kind, w, rm)):
+        for c, wid in enumerate((ca, cb, kind, opt, rm)):
             self.keys.setCellWidget(r, c, wid)
         self._rebuild_bcols()
         self._invalidate()
@@ -925,19 +1115,21 @@ class MainWindow(QMainWindow):
         for i in range(self.bcols.rowCount()):
             it = self.bcols.item(i, 0)
             cmb = self.bcols.cellWidget(i, 1)
+            cmp = self.bcols.cellWidget(i, 2)
             if it is not None:
-                st[it.text()] = (it.checkState(), cmb.currentData() if cmb else None)
+                st[it.text()] = (it.checkState(), cmb.currentData() if cmb else None,
+                                 cmp.currentData() if cmp else None)
         return st
 
     def _rebuild_bcols(self):
         """สร้างรายการคอลัมน์ของ B ใหม่ (คงค่าที่เลือกไว้) — คอลัมน์ key ของ B ไม่ต้องดึงซ้ำ"""
-        if not hasattr(self, "bcols"):
+        if not hasattr(self, "bcols") or not hasattr(self, "chk_cmp"):
             return
         a, b = self.pa.df, self.pb.df
         prev = self._bcol_state()
         pairs = self.current_pairs(validate=False)
         keys_a = {p.col_a for p in pairs}
-        keys_b = {p.col_b for p in pairs}
+        keys_b = {p.col_b for p in pairs} | {p.col_b2 for p in pairs if p.col_b2}
         self.bcols.blockSignals(True)
         self.bcols.setRowCount(0)
         if b is not None:
@@ -948,7 +1140,7 @@ class MainWindow(QMainWindow):
                 it = QTableWidgetItem(c)
                 it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
                 it.setToolTip(c)
-                chk, tgt = prev.get(c, (Qt.Checked, None))
+                chk, tgt, cmpv = prev.get(c, (Qt.Checked, None, None))
                 if c in keys_b:
                     if chk == Qt.Checked:
                         self._auto_unchecked.add(c)
@@ -961,7 +1153,7 @@ class MainWindow(QMainWindow):
                 cmb = QComboBox()
                 cmb.addItem("＋ คอลัมน์ใหม่", None)
                 for t in targets:
-                    cmb.addItem(f"เติมใน A: {t}", t)
+                    cmb.addItem(f"เติม → {t}", t)
                 if tgt in targets:
                     cmb.setCurrentIndex(cmb.findData(tgt))
                 cmb.setToolTip("คอลัมน์ใหม่ = เพิ่มต่อท้ายผลลัพธ์\nเติมใน A = เอาค่าจาก B ไปใส่ช่องที่ว่างของคอลัมน์นั้นใน A")
@@ -977,7 +1169,27 @@ class MainWindow(QMainWindow):
                     self._invalidate()
                 cmb.currentIndexChanged.connect(on_target)
                 self.bcols.setCellWidget(r, 1, cmb)
+                cmp = QComboBox()
+                cmp.addItem("—", None)
+                for t in (a.columns if a is not None else []):
+                    cmp.addItem(f"↔ {t}", t)
+                if cmpv:
+                    cmp.setCurrentIndex(max(0, cmp.findData(cmpv)))
+                cmp.setToolTip("เทียบค่าคอลัมน์นี้ของ B กับคอลัมน์ของ A ในแถวที่จับคู่ได้\n"
+                               "ค่าไม่ตรงจะระบายสีส้ม และแยกไว้ในชีต \"ค่าไม่ตรงกัน\"")
+                cmp.currentIndexChanged.connect(lambda *_, cmp=cmp: (cmp.setToolTip(cmp.currentText()), self._invalidate()))
+                self.bcols.setCellWidget(r, 2, cmp)
         self.bcols.blockSignals(False)
+        self.bcols.setColumnHidden(2, not self.chk_cmp.isChecked())
+
+    def _toggle_compare(self, on: bool):
+        self.settings.setValue("show_compare", "true" if on else "false")
+        self.bcols.setColumnHidden(2, not on)
+        bo = getattr(self, "_bottom_layout", None)
+        if bo is not None:   # ขยายช่อง ③ เมื่อเปิดคอลัมน์เทียบค่า
+            for i, f in enumerate((38, 32, 30) if on else (42, 24, 34)):
+                bo.setStretch(i, f)
+        self._invalidate()
 
     def _check_all(self, on: bool):
         self.bcols.blockSignals(True)
@@ -999,10 +1211,10 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "keys"):
             return out
         for r in range(self.keys.rowCount()):
-            ca, cb, kind, w = (self.keys.cellWidget(r, c) for c in range(4))
+            ca, cb, kind, opt = (self.keys.cellWidget(r, c) for c in range(4))
             if ca is None:
                 continue
-            out.append(E.KeyPair(ca.currentText(), cb.currentText(), kind.currentData(), w.value()))
+            out.append(opt.fill(E.KeyPair(ca.currentText(), cb.currentText(), kind.currentData())))
         if validate:
             seen = set()
             for p in out:
@@ -1016,15 +1228,18 @@ class MainWindow(QMainWindow):
         return self._auto_reason.get(id(kind), "") if kind is not None else ""
 
     def current_settings(self) -> E.MergeSettings:
-        cols, targets = [], {}
-        for name, (chk, tgt) in self._bcol_state().items():
+        cols, targets, compares = [], {}, {}
+        for name, (chk, tgt, cmpv) in self._bcol_state().items():
             if chk == Qt.Checked:
                 cols.append(name)
                 if tgt:
                     targets[name] = tgt
+            if cmpv and self.chk_cmp.isChecked():
+                compares[name] = cmpv
         return E.MergeSettings(self.current_pairs(), self.current_how(), cols, self.chk_keys.isChecked(),
                                dup_mode=self.dup.currentData(), targets=targets,
-                               overwrite=self.chk_over.isChecked(), add_count=self.chk_count.isChecked())
+                               overwrite=self.chk_over.isChecked(), add_count=self.chk_count.isChecked(),
+                               compares=compares)
 
     # ------------------------------------------------------------ ทำงาน
     def _run(self, fn, args, on_done, label, with_progress=False, cancellable=False, **kwargs):
@@ -1062,6 +1277,8 @@ class MainWindow(QMainWindow):
         self._update_buttons()
 
     def cancel_work(self):
+        if not self._main_busy():
+            return
         self._cancel_flag = True
         self.btn_cancel.setEnabled(False)
         self.status.setText("กำลังยกเลิก…")
@@ -1112,6 +1329,12 @@ class MainWindow(QMainWindow):
              tile(s["unmatched_b"], "แถวของ B ที่ไม่พบใน A", c["WARN"] if s["unmatched_b"] else c["TEXT"]),
              tile(s["result_rows"], f"แถวในผลลัพธ์ ({s['result_cols']} คอลัมน์)", c["ACCENT"]),
              "</tr></table>"]
+        if s.get("mismatch_rows"):
+            h.append(f"<p style='margin:6px 0 2px 0'><b style='color:{c['WARN']}'>≠ ค่าไม่ตรงกัน {s['mismatch_rows']:,} แถว</b> "
+                     + ", ".join(f"{html.escape(k)}: {v:,}" for k, v in s.get("compare", {}).items())
+                     + f" <span style='color:{c['MUTED']}'>(ระบายสีส้ม ชีต ค่าไม่ตรงกัน)</span></p>")
+        elif s.get("compare"):
+            h.append(f"<p style='margin:6px 0 2px 0; color:{c['OK']}'>✓ ค่าที่เทียบตรงกันทุกแถว</p>")
         filled = {k: v for k, v in s.get("filled", {}).items() if v}
         if filled:
             h.append(f"<p style='margin:6px 0 2px 0'><b style='color:{c['OK']}'>✚ เติมข้อมูลจาก B</b> "
@@ -1201,17 +1424,27 @@ class MainWindow(QMainWindow):
         res, st = self._result, self._result_settings
         if res is None:
             return
-        for src in (self.pa.path, self.pb.path):
+        for src in (*self.pa.paths, *self.pb.paths):
             if src and os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
                 self._show_error("ห้ามบันทึกทับไฟล์ต้นฉบับ A หรือ B — กรุณาตั้งชื่อไฟล์ใหม่")
                 return
         self.settings.setValue("last_save_dir", os.path.dirname(path))
+        prot = self.protect if self.protect.active() else None
+        if prot is not None:
+            ms = set(prot.columns.values())
+            if ("encrypt" in ms and not prot.password) or ("pseudonym" in ms and not prot.secret):
+                if no_dialog() or not self.edit_protect():
+                    return
+                prot = self.protect if self.protect.active() else None
+        fa = "; ".join(self.pa.paths) or (self.pa.path or "")
+        fb = "; ".join(self.pb.paths) or (self.pb.path or "")
         if fmt == "xlsx":
-            rows = E.summary_rows(res, st, self.pa.path or "", self.pb.path or "")
+            rows = E.summary_rows(res, st, fa, fb, prot)
             self._run(E.write_excel, (res, path, rows, self.chk_types.isChecked()),
-                      lambda _: self._saved(path), "กำลังบันทึก Excel…", with_progress=True, cancellable=True)
+                      lambda _: self._saved(path), "กำลังบันทึก Excel…", with_progress=True, cancellable=True,
+                      protect=prot)
         else:
-            self._run(E.write_csv, (res.result, path), lambda _: self._saved(path), "กำลังบันทึก CSV…")
+            self._run(E.write_csv, (res.result, path, prot), lambda _: self._saved(path), "กำลังบันทึก CSV…")
 
     def _saved(self, path):
         self.status.setText(f"บันทึกแล้ว: {os.path.basename(path)}")
@@ -1230,6 +1463,212 @@ class MainWindow(QMainWindow):
         elif box.clickedButton() is b_dir:
             QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(path)))
 
+    # ------------------------------------------------------------ ปกป้องข้อมูล
+    def _protect_columns(self) -> list[str]:
+        cols = []
+        if self._result is not None:
+            for _, df in E.excel_sheets(self._result):
+                cols += [c for c in df.columns if c not in cols]
+        else:
+            for df in (self.pa.df, self.pb.df):
+                if df is not None:
+                    cols += [c for c in df.columns if c not in cols]
+        skip = {E.STATUS_COL, E.COUNT_COL, E.SCORE_COL, "จำนวนซ้ำ"}
+        return [c for c in cols if c not in skip and not c.startswith("เทียบ ")]
+
+    def _personal_columns(self, cols: list[str]) -> list[str]:
+        """คอลัมน์ที่น่าจะเป็นข้อมูลส่วนบุคคล: ชื่อคอลัมน์ หรือค่าเป็นเลข 13 หลัก / ชื่อมีคำนำหน้า / เบอร์โทร"""
+        hint = re.compile(r"PID|CID|PERSON|ID_?CARD|บัตร|เลขประจำตัว|เลขเฉพาะ|NAME|ชื่อ|สกุล|TEL|PHONE|MOBILE|โทร|"
+                          r"ADDR|ที่อยู่|BIRTH|DOB|เกิด|HN$|^HN|EMAIL", re.I)
+        out = []
+        for c in cols:
+            if hint.search(c):
+                out.append(c)
+                continue
+            for df in (self.pa.df, self.pb.df):
+                if df is not None and c in df.columns:
+                    vals = [str(v) for v in df.get_column(c).drop_nulls().head(200).to_list()]
+                    if vals and sum(bool(re.fullmatch(r"[\d\-\s]{13,17}", v)) and len(re.sub(r"\D", "", v)) == 13
+                                    for v in vals) >= 0.8 * len(vals):
+                        out.append(c)
+                    break
+        return out
+
+    def edit_protect(self) -> bool:
+        cols = self._protect_columns()
+        for c in self.protect.columns:
+            if c not in cols:
+                cols.append(c)
+        if not cols:
+            self._show_error("เลือกไฟล์ A และ B ก่อน แล้วค่อยตั้งค่าการปกป้องข้อมูล")
+            return False
+        dlg = ProtectDialog(self, cols, self.protect, self._personal_columns(cols))
+        if dlg.exec() != ProtectDialog.Accepted:
+            return False
+        self.protect = dlg.result_spec()
+        import json as _json
+        self.settings.setValue("protect_columns", _json.dumps(self.protect.columns, ensure_ascii=False))
+        self._update_protect_label()
+        return True
+
+    def _update_protect_label(self):
+        n = sum(1 for m in self.protect.columns.values() if m in PROTECT_METHODS)
+        self.btn_protect.setText(f"ปกป้องข้อมูล ({n})…" if n else "ปกป้องข้อมูล…")
+        self.btn_protect.setToolTip("\n".join(f"{c}: {PROTECT_METHODS[m]}" for c, m in self.protect.columns.items()
+                                              if m in PROTECT_METHODS) or "ยังไม่ได้ตั้งค่า")
+
+    def decrypt_dialog(self):
+        start = self.settings.value("last_save_dir", os.path.expanduser("~"))
+        src, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ที่เข้ารหัสไว้", start, FILE_FILTER)
+        if not src:
+            return
+        pw, ok = QInputDialog.getText(self, "ถอดรหัสไฟล์", "รหัสผ่านที่ใช้ตอนเข้ารหัส:", QLineEdit.Password)
+        if not ok or not pw:
+            return
+        base, ext = os.path.splitext(src)
+        ext = ".csv" if ext.lower() == ".csv" else ".xlsx"
+        dst, _ = QFileDialog.getSaveFileName(self, "บันทึกไฟล์ที่ถอดรหัสแล้ว", f"{base}_ถอดรหัส{ext}",
+                                             "Excel (*.xlsx)" if ext == ".xlsx" else "CSV UTF-8 (*.csv)")
+        if not dst:
+            return
+        self._run(E.decrypt_file, (src, dst, pw), lambda n: self._decrypted(dst, n), "กำลังถอดรหัส…",
+                  with_progress=True)
+
+    def _decrypted(self, dst, n):
+        self.status.setText(f"ถอดรหัสแล้ว {n:,} ช่อง")
+        self._saved(dst)
+
+    # ------------------------------------------------------------ แม่แบบ
+    def _build_tpl_menu(self):
+        m = self.tpl_menu
+        m.clear()
+        m.addAction("บันทึกการตั้งค่าเป็นแม่แบบ…  (Ctrl+T)", self.save_template)
+        m.addAction("เปิดแม่แบบ…  (Ctrl+Shift+T)", self.open_template)
+        recent = [p for p in recent_files_key(self.settings, "recent_templates") if os.path.isfile(p)]
+        if recent:
+            m.addSeparator()
+            for p in recent:
+                m.addAction(os.path.basename(p), lambda p=p: self.open_template(p))
+
+    def template_dict(self) -> dict:
+        st = self.current_settings()
+        return {"app": APP_NAME, "version": __version__, "settings": E.settings_to_dict(st),
+                "ui": {"sheet_a": self.pa.sheet.currentText(), "sheet_b": self.pb.sheet.currentText(),
+                       "header_a": self.pa.header.value(), "header_b": self.pb.header.value(),
+                       "convert_types": self.chk_types.isChecked(), "show_compare": self.chk_cmp.isChecked(),
+                       "protect": self.protect.columns}}
+
+    def save_template(self):
+        if self.pa.df is None or self.pb.df is None:
+            self._show_error("เลือกไฟล์ A และ B และตั้งค่าให้เรียบร้อยก่อน แล้วค่อยบันทึกเป็นแม่แบบ")
+            return
+        try:
+            d = self.template_dict()
+        except E.MergeError as e:
+            self._show_error(str(e))
+            return
+        start = os.path.join(self.settings.value("last_template_dir", os.path.expanduser("~")), "แม่แบบจับคู่.otm.json")
+        path, _ = QFileDialog.getSaveFileName(self, "บันทึกแม่แบบ", start, "แม่แบบ OpenThai Merge (*.otm.json *.json)")
+        if path:
+            self.save_template_to(path, d)
+
+    def save_template_to(self, path: str, d: dict | None = None):
+        import json as _json
+        d = d or self.template_dict()
+        with open(path, "w", encoding="utf-8") as f:
+            _json.dump(d, f, ensure_ascii=False, indent=2)
+        self.settings.setValue("last_template_dir", os.path.dirname(path))
+        add_recent(self.settings, path, "recent_templates")
+        self.status.setText(f"บันทึกแม่แบบแล้ว: {os.path.basename(path)}")
+
+    def open_template(self, path: str | None = None):
+        import json as _json
+        if not path:
+            start = self.settings.value("last_template_dir", os.path.expanduser("~"))
+            path, _ = QFileDialog.getOpenFileName(self, "เปิดแม่แบบ", start, "แม่แบบ OpenThai Merge (*.otm.json *.json)")
+            if not path:
+                return
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = _json.load(f)
+            if d.get("app") != APP_NAME or "settings" not in d:
+                raise ValueError("ไม่ใช่ไฟล์แม่แบบของ OpenThai Merge")
+            E.settings_from_dict(d["settings"])
+        except (OSError, ValueError, E.MergeError) as e:
+            self._show_error(f"เปิดแม่แบบไม่ได้: {e}")
+            return
+        add_recent(self.settings, path, "recent_templates")
+        self._pending_template = d
+        ui = d.get("ui", {})
+        changed = False
+        for panel, sk, hk in ((self.pa, "sheet_a", "header_a"), (self.pb, "sheet_b", "header_b")):
+            if panel.path is None:
+                continue
+            if ui.get(sk) and panel.sheet.findText(ui[sk]) >= 0 and panel.sheet.currentText() != ui[sk]:
+                panel.sheet.setCurrentText(ui[sk])
+                changed = True
+            if ui.get(hk) and panel.header.value() != int(ui[hk]):
+                panel.header.setValue(int(ui[hk]))
+                changed = True
+        if self.pa.df is None or self.pb.df is None:
+            self.status.setText("เปิดแม่แบบแล้ว — เลือกไฟล์ A และ B แล้วระบบจะตั้งค่าให้ตามแม่แบบ")
+        elif not changed:
+            self._try_apply_template()
+
+    def _try_apply_template(self):
+        d = self._pending_template
+        if d is None or self.pa.df is None or self.pb.df is None or self._is_busy():
+            return
+        self._pending_template = None
+        a, b = self.pa.df, self.pb.df
+        st = E.settings_from_dict(d["settings"])
+        ui = d.get("ui", {})
+        missing = []
+        self.keys.setRowCount(0)
+        self._auto_reason = {}
+        for p in st.pairs:
+            if p.col_a in a.columns and p.col_b in b.columns and (not p.col_b2 or p.col_b2 in b.columns):
+                self.add_key_row(p)
+            else:
+                missing.append(f"key {p.col_a} ↔ {p.col_b}")
+        if self.keys.rowCount() == 0:
+            self.add_key_row(None)
+        self.set_how(st.how if st.how in self.tiles else "left")
+        self.dup.setCurrentIndex(max(0, self.dup.findData(st.dup_mode)))
+        self.chk_count.setChecked(st.add_count)
+        self.chk_keys.setChecked(st.show_keys)
+        self.chk_over.setChecked(st.overwrite)
+        self.chk_types.setChecked(bool(ui.get("convert_types", True)))
+        self.chk_cmp.setChecked(bool(ui.get("show_compare", bool(st.compares))))
+        self._rebuild_bcols()
+        want = set(st.b_columns or [])
+        self.bcols.blockSignals(True)
+        for i in range(self.bcols.rowCount()):
+            name = self.bcols.item(i, 0).text()
+            self.bcols.item(i, 0).setCheckState(Qt.Checked if name in want else Qt.Unchecked)
+            cmb, cmp = self.bcols.cellWidget(i, 1), self.bcols.cellWidget(i, 2)
+            cmb.setCurrentIndex(max(0, cmb.findData(st.targets.get(name))))
+            cmp.setCurrentIndex(max(0, cmp.findData(st.compares.get(name))))
+        self.bcols.blockSignals(False)
+        missing += [f"คอลัมน์ B {c}" for c in want if c not in b.columns]
+        missing += [f"เติมลง A {c}" for c in st.targets.values() if c not in a.columns]
+        missing += [f"เทียบกับ A {c}" for c in st.compares.values() if c not in a.columns]
+        if ui.get("protect"):
+            self.protect = ProtectSpec({k: v for k, v in ui["protect"].items() if v in PROTECT_METHODS},
+                                       self.protect.password, self.protect.secret)
+            self._update_protect_label()
+        self._invalidate()
+        self._update_buttons()
+        if missing:
+            self._show_error("ใช้แม่แบบแล้ว แต่ไฟล์นี้ไม่มีบางคอลัมน์ที่แม่แบบต้องการ:\n• " + "\n• ".join(missing))
+        self.status.setText("ใช้แม่แบบแล้ว — กด \"ตรวจสอบการจับคู่\"")
+
+    def show_shortcuts(self):
+        QMessageBox.information(self, "ปุ่มลัดบนคีย์บอร์ด",
+                                "Ctrl+O  เลือกไฟล์ A\nCtrl+Shift+O  เลือกไฟล์ B\nF5 หรือ Ctrl+Enter  ตรวจสอบการจับคู่\n"
+                                "Ctrl+S  บันทึกเป็น Excel\nCtrl+Shift+S  บันทึก CSV\nCtrl+T  บันทึกแม่แบบ\n"
+                                "Ctrl+Shift+T  เปิดแม่แบบ\nEsc  ยกเลิกการบันทึก\nF1  คู่มือ")
+
     def help(self):
         HelpDialog(self).exec()
 
@@ -1238,8 +1677,8 @@ class MainWindow(QMainWindow):
                           f"<b>{APP_NAME_TH}</b> ({APP_NAME}) เวอร์ชัน {__version__}<br>"
                           "จับคู่และรวมข้อมูลจากไฟล์ Excel/CSV สองไฟล์ ทำงานออฟไลน์ทั้งหมด<br><br>"
                           f"พัฒนาโดย {CREDIT}<br><br>"
-                          "ใช้ Polars (MIT), fastexcel/calamine (MIT), XlsxWriter (BSD) "
-                          "และ Qt for Python — PySide6 (LGPL v3)")
+                          "ใช้ Polars (MIT), fastexcel/calamine (MIT), XlsxWriter (BSD), RapidFuzz (MIT), "
+                          "cryptography (Apache-2.0/BSD) และ Qt for Python — PySide6 (LGPL v3)")
 
     def closeEvent(self, ev):
         if self._main_busy() and not no_dialog():

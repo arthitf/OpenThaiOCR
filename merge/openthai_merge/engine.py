@@ -35,6 +35,8 @@ EXCEL_CELLS_PER_SEC = 150_000   # ความเร็วเขียน xlsx �
 
 def excel_sheets(res: "MergeResult") -> list[tuple[str, "pl.DataFrame"]]:
     sheets = [("ผลลัพธ์", res.result)]
+    if res.mismatch is not None and res.mismatch.height:
+        sheets.append(("ค่าไม่ตรงกัน", res.mismatch))
     if res.only_a.height and res.result is not res.only_a:
         sheets.append(("ไม่พบใน B", res.only_a))
     if res.only_b.height and res.result is not res.only_b:
@@ -67,13 +69,19 @@ KEY_TYPES = {
     "name": "ชื่อคน",
     "text": "ข้อความ",
     "exact": "ตรงตัวทุกอักขระ",
+    "date_range": "วันที่อยู่ในช่วงของ B",
+    "fuzzy": "ชื่อใกล้เคียง (fuzzy)",
 }
+SPECIAL_KINDS = ("date_range", "fuzzy")   # + "date" ที่ตั้ง ±วัน — ใช้ได้ครั้งละ 1 key
+MAX_PAIRS = 30_000_000                     # กันหน่วยความจำเต็มเมื่อ key ซ้ำมาก
+SCORE_COL = "คะแนนความเหมือน"
 
 DUP_MODES = {
     "all": "ใช้ทุกแถว (ทำซ้ำแถว A)",
     "first": "ใช้แถวแรกที่พบ",
     "last": "ใช้แถวสุดท้ายที่พบ",
     "concat": "รวมค่าในช่องเดียว (คั่นด้วย ,)",
+    "sum": "สรุปยอด (ตัวเลขรวมกัน ข้อความรวมในช่องเดียว)",
 }
 COUNT_COL = "จำนวนที่พบใน B"
 
@@ -95,8 +103,14 @@ ST_NOT_IN_A = "ไม่พบใน A"
 class KeyPair:
     col_a: str
     col_b: str
-    kind: str = "digits"   # digits | text | date | exact
+    kind: str = "digits"   # ดู KEY_TYPES
     width: int = 0         # digits: 0 = ตัด 0 นำหน้า, >0 = เติม 0 ให้ครบ N หลัก
+    tolerance: int = 0     # date: ยอมให้วันที่ต่างกันได้ ±N วัน
+    col_b2: str | None = None   # date_range: คอลัมน์วันสิ้นสุดใน B (col_b = วันเริ่ม)
+    threshold: int = 85    # fuzzy: คะแนนความเหมือนขั้นต่ำ 0–100
+
+    def is_special(self) -> bool:
+        return self.kind in SPECIAL_KINDS or (self.kind == "date" and self.tolerance > 0)
 
 
 @dataclass
@@ -109,6 +123,7 @@ class MergeSettings:
     targets: dict[str, str] = field(default_factory=dict)  # คอลัมน์ B -> ใส่ลงคอลัมน์เดิมของ A
     overwrite: bool = False               # False = เติมเฉพาะช่องที่ว่าง
     add_count: bool = False               # เพิ่มคอลัมน์จำนวนแถวที่พบใน B
+    compares: dict[str, str] = field(default_factory=dict)  # คอลัมน์ B -> คอลัมน์ A ที่จะเทียบค่า
 
 
 @dataclass
@@ -123,6 +138,8 @@ class MergeResult:
     fill_mask: pl.DataFrame | None = None   # ช่องที่ถูกเติม/เขียนทับ (True) เรียงตรงกับ result
     dups_a: pl.DataFrame | None = None
     dups_b: pl.DataFrame | None = None
+    mismatch: pl.DataFrame | None = None     # แถวที่ค่าไม่ตรงกัน (ชีต "ค่าไม่ตรงกัน")
+    mismatch_mask: pl.DataFrame | None = None  # ช่องผลเทียบที่ไม่ตรง (True) เรียงตรงกับ result
 
 
 # ---------------------------------------------------------------- โหลดไฟล์
@@ -253,6 +270,41 @@ def load_table(path: str, sheet: str | None = None, header_row: int = 1) -> pl.D
     # ตัดแถวที่ว่างทั้งแถว (มักเป็นแถวท้ายตาราง)
     df = df.filter(~pl.all_horizontal(pl.all().is_null() | (pl.all().str.strip_chars() == "")))
     return df
+
+
+SOURCE_COL = "ไฟล์ต้นทาง"
+
+
+def load_tables(paths: list[str], sheet: str | None = None, header_row: int = 1,
+                add_source: bool = True, progress=None) -> tuple[pl.DataFrame, list[str]]:
+    """อ่านหลายไฟล์ (รูปแบบเดียวกัน) แล้วต่อกันเป็นตารางเดียว — คืน (ตาราง, ข้อความเตือน)
+    ชีตที่เลือกจะใช้กับทุกไฟล์ ถ้าไฟล์ใดไม่มีชีตชื่อนั้น จะใช้ชีตแรกของไฟล์นั้นแทน"""
+    if not paths:
+        raise MergeError("ยังไม่ได้เลือกไฟล์")
+    frames, warns = [], []
+    for i, p in enumerate(paths):
+        sh = sheet
+        if sheet and file_kind(p) == "excel" and sheet not in list_sheets(p):
+            sh = None
+            warns.append(f"{os.path.basename(p)}: ไม่มีชีต '{sheet}' ใช้ชีตแรกแทน")
+        try:
+            df = load_table(p, sh, header_row)
+        except MergeError as e:
+            raise MergeError(f"{os.path.basename(p)}: {e}")
+        if add_source and len(paths) > 1:
+            df = df.with_columns(pl.lit(os.path.basename(p)).alias(_unique_name(SOURCE_COL, set(df.columns))))
+        frames.append(df)
+        if progress:
+            progress((i + 1) / len(paths))
+    if len(frames) == 1:
+        return frames[0], warns
+    cols0 = frames[0].columns
+    for p, f in zip(paths[1:], frames[1:]):
+        extra = [c for c in f.columns if c not in cols0]
+        if extra:
+            warns.append(f"{os.path.basename(p)}: มีคอลัมน์ที่ไฟล์แรกไม่มี {', '.join(extra[:5])}"
+                         + (" …" if len(extra) > 5 else ""))
+    return pl.concat(frames, how="diagonal_relaxed"), warns
 
 
 # ---------------------------------------------------------------- ปรับ key
@@ -515,7 +567,13 @@ def _vector_clean(e: pl.Expr) -> pl.Expr:
     return e.str.replace_all("\u00a0", " ").str.strip_chars()
 
 
-def _key_expr(df: pl.DataFrame, col: str, pair: KeyPair, out: str, notes: dict) -> pl.Series:
+_BASE_KIND = {"date_range": "date", "fuzzy": "name"}
+
+
+def _key_expr(df: pl.DataFrame, col: str, pair: KeyPair, out: str, notes: dict, kind: str | None = None) -> pl.Series:
+    """คอลัมน์ key ที่ปรับแล้ว (ข้อความ) ของคอลัมน์ col"""
+    kind = kind or _BASE_KIND.get(pair.kind, pair.kind)
+    pair = KeyPair(pair.col_a, pair.col_b, kind, pair.width)
     ser = df.get_column(col)
     n_sci = n_date = 0
     if pair.kind in ("digits", "text", "exact"):
@@ -546,7 +604,7 @@ def _key_expr(df: pl.DataFrame, col: str, pair: KeyPair, out: str, notes: dict) 
         res = df.select(pl.when(e == "").then(None).otherwise(e).alias(out)).to_series()
         sample = (pl.DataFrame([ser.alias("o"), res.alias("n")]).filter(pl.col("o") != pl.col("n"))
                   .unique(maintain_order=True).head(5))
-        notes[col] = (n_sci, 0, list(zip(sample["o"].to_list(), sample["n"].to_list())))
+        notes[col] = (n_sci, 0, list(zip(sample["o"].to_list(), sample["n"].to_list())), kind)
         return res
 
     uniq = ser.drop_nulls().unique()
@@ -557,7 +615,7 @@ def _key_expr(df: pl.DataFrame, col: str, pair: KeyPair, out: str, notes: dict) 
         news.append(k)
         if note in ("date", "num"):
             n_date += 1
-    notes[col] = (n_sci, n_date, list(zip(olds, news)))
+    notes[col] = (n_sci, n_date, list(zip(olds, news)), kind)
     if not olds:
         return pl.Series(out, [None] * df.height, dtype=pl.String)
     return ser.replace_strict(olds, news, default=None, return_dtype=pl.String).alias(out)
@@ -574,11 +632,132 @@ def _unique_name(name: str, taken: set[str]) -> str:
     return n
 
 
+def _guard_pairs(left: pl.DataFrame, right: pl.DataFrame, keys: list[str]) -> None:
+    """กันกรณี key ซ้ำมากจนจำนวนคู่ระเบิด (เช่น จับคู่ด้วยรหัสหน่วยบริการอย่างเดียว)"""
+    if not keys:
+        return
+    ca = left.group_by(keys).len("__na")
+    cb = right.group_by(keys).len("__nb")
+    total = ca.join(cb, on=keys, how="inner").select((pl.col("__na") * pl.col("__nb")).sum()).item() or 0
+    if total > MAX_PAIRS:
+        raise MergeError(
+            f"key ที่เลือกซ้ำกันมาก ทำให้เกิดคู่ที่เป็นไปได้ถึง {total:,} คู่ (เกิน {MAX_PAIRS:,})\n"
+            "ให้เพิ่ม key ที่ระบุตัวได้ เช่น เลขเฉพาะ ร่วมกับ key เดิม")
+
+
+def _fuzzy_scores(xs: list[str], ys: list[str]) -> list[float]:
+    from rapidfuzz.distance import Indel
+    return [100.0 * Indel.normalized_similarity(x, y) for x, y in zip(xs, ys)]
+
+
+def _make_pairs(A: pl.DataFrame, B: pl.DataFrame, st: MergeSettings, keys: list[str],
+                key_end: str | None) -> pl.DataFrame:
+    """คืนตารางคู่แถว (__ra, __rb, __dist, __score) — __dist ยิ่งน้อยยิ่งใกล้ (ใช้เลือกแถวเมื่อซ้ำ)"""
+    special = [(i, p) for i, p in enumerate(st.pairs) if p.is_special()]
+    ek = [k for i, k in enumerate(keys) if not st.pairs[i].is_special()]
+    cols_a = ["__ra", *keys]
+    cols_b = ["__rb", *keys] + ([key_end] if key_end else [])
+    Aj = A.select(cols_a).drop_nulls(ek) if ek else A.select(cols_a)
+    Bj = B.select(cols_b).drop_nulls(ek) if ek else B.select(cols_b)
+
+    if not special:
+        Aj, Bj = Aj.drop_nulls(keys), Bj.drop_nulls(keys)
+        _guard_pairs(Aj, Bj, keys)
+        out = Aj.join(Bj.select("__rb", *keys), on=keys, how="inner")
+        return out.select("__ra", "__rb", pl.lit(0.0).alias("__dist"), pl.lit(None, pl.Float64).alias("__score"))
+
+    i, p = special[0]
+    k = keys[i]
+    if p.kind in ("date", "date_range"):
+        to_d = lambda c: pl.col(c).str.to_date("%Y-%m-%d", strict=False)  # noqa: E731
+        Aj = Aj.with_columns(to_d(k).alias("__da")).filter(pl.col("__da").is_not_null())
+        Bj = Bj.with_columns(to_d(k).alias("__db"))
+        if p.kind == "date_range":
+            Bj = Bj.with_columns(to_d(key_end).alias("__de"))
+        Bj = Bj.filter(pl.col("__db").is_not_null())
+        if ek:
+            _guard_pairs(Aj, Bj, ek)
+            j = Aj.select("__ra", *ek, "__da").join(Bj.select("__rb", *ek, "__db", *(["__de"] if p.kind == "date_range" else [])),
+                                                    on=ek, how="inner")
+        else:
+            # ไม่มี key อื่น: ใช้ asof (1 คู่ต่อแถว A) เพื่อไม่ให้จำนวนคู่ระเบิด
+            a_s = Aj.select("__ra", "__da").sort("__da")
+            if p.kind == "date":
+                b_s = Bj.select("__rb", "__db").sort("__db")
+                j = a_s.join_asof(b_s, left_on="__da", right_on="__db", strategy="nearest",
+                                  tolerance=f"{int(p.tolerance)}d").drop_nulls("__rb")
+            else:
+                b_s = Bj.select("__rb", "__db", "__de").sort("__db")
+                j = a_s.join_asof(b_s, left_on="__da", right_on="__db", strategy="backward").drop_nulls("__rb")
+        if p.kind == "date":
+            diff = (pl.col("__da") - pl.col("__db")).dt.total_days().abs()
+            j = j.filter(diff <= int(p.tolerance)).with_columns(diff.cast(pl.Float64).alias("__dist"))
+        else:
+            j = j.filter((pl.col("__da") >= pl.col("__db")) & (pl.col("__de").is_null() | (pl.col("__da") <= pl.col("__de"))))
+            j = j.with_columns((pl.col("__da") - pl.col("__db")).dt.total_days().cast(pl.Float64).alias("__dist"))
+        return j.select("__ra", "__rb", "__dist", pl.lit(None, pl.Float64).alias("__score"))
+
+    # fuzzy: ชื่อใกล้เคียง
+    thr = max(0, min(100, int(p.threshold)))
+    Aj, Bj = Aj.drop_nulls(k), Bj.drop_nulls(k)
+    if ek:
+        _guard_pairs(Aj, Bj, ek)
+        j = Aj.select("__ra", *ek, pl.col(k).alias("__na")).join(Bj.select("__rb", *ek, pl.col(k).alias("__nb")), on=ek, how="inner")
+        sc = _fuzzy_scores(j["__na"].to_list(), j["__nb"].to_list())
+        j = j.with_columns(pl.Series("__score", sc, dtype=pl.Float64)).filter(pl.col("__score") >= thr)
+        return j.select("__ra", "__rb", (100.0 - pl.col("__score")).alias("__dist"), "__score")
+    # ไม่มี key อื่น: ตรงกันพอดีก่อน แล้วค่อยหาชื่อใกล้เคียงในกลุ่มตัวอักษรแรกเดียวกัน
+    exact = Aj.select("__ra", k).join(Bj.select("__rb", k), on=k, how="inner")
+    _guard_pairs(Aj.select(k), Bj.select(k), [k])
+    exact = exact.select("__ra", "__rb", pl.lit(0.0).alias("__dist"), pl.lit(100.0).alias("__score"))
+    rest = Aj.filter(~pl.col("__ra").is_in(exact["__ra"].implode()))
+    if rest.height == 0 or thr >= 100:
+        return exact
+    from rapidfuzz import fuzz, process
+    bnames = Bj.group_by(k).agg(pl.col("__rb")).with_columns(pl.col(k).str.slice(0, 1).alias("__blk"))
+    anames = rest.group_by(k).agg(pl.col("__ra")).with_columns(pl.col(k).str.slice(0, 1).alias("__blk"))
+    found_ra, found_rb, found_sc = [], [], []
+    bgroups = {blk: g for (blk,), g in bnames.group_by("__blk")}
+    for (blk,), ga in anames.group_by("__blk"):
+        gb = bgroups.get(blk)
+        if gb is None:
+            continue
+        choices = gb[k].to_list()
+        rbs = gb["__rb"].to_list()
+        qs = ga[k].to_list()
+        ras = ga["__ra"].to_list()
+        for qi, q in enumerate(qs):   # extractOne ไม่ต้องใช้ numpy (โปรแกรมที่ build แล้วไม่มี numpy)
+            hit = process.extractOne(q, choices, scorer=fuzz.ratio, score_cutoff=thr)
+            if not hit or hit[1] <= 0:
+                continue
+            for ra in ras[qi]:
+                for rb in rbs[hit[2]]:
+                    found_ra.append(ra)
+                    found_rb.append(rb)
+                    found_sc.append(float(hit[1]))
+    fz = pl.DataFrame({"__ra": pl.Series(found_ra, dtype=pl.UInt32), "__rb": pl.Series(found_rb, dtype=pl.UInt32),
+                       "__score": pl.Series(found_sc, dtype=pl.Float64)})
+    fz = fz.with_columns((100.0 - pl.col("__score")).alias("__dist")).select("__ra", "__rb", "__dist", "__score")
+    return pl.concat([exact.cast(fz.schema), fz]) if fz.height else exact
+
+
+def _num_expr(c: str) -> pl.Expr:
+    return pl.col(c).str.replace_all(r"[,\s฿]|บาท", "").cast(pl.Float64, strict=False)
+
+
+def _fmt_num(e: pl.Expr) -> pl.Expr:
+    return (pl.when(e.is_null()).then(None)
+            .when(e == e.round(0)).then(e.round(0).cast(pl.Int64).cast(pl.String))
+            .otherwise(e.round(6).cast(pl.String)))
+
+
 def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
     if not st.pairs:
         raise MergeError("ยังไม่ได้เลือกคอลัมน์ที่ใช้จับคู่")
     if st.how not in JOIN_TYPES:
         raise MergeError(f"ไม่รู้จักวิธีรวม: {st.how}")
+    if st.dup_mode not in DUP_MODES:
+        raise MergeError(f"ไม่รู้จักวิธีจัดการ key ซ้ำ: {st.dup_mode}")
     for p in st.pairs:
         if p.col_a not in a.columns:
             raise MergeError(f"ไม่พบคอลัมน์ '{p.col_a}' ในไฟล์ A")
@@ -586,18 +765,23 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             raise MergeError(f"ไม่พบคอลัมน์ '{p.col_b}' ในไฟล์ B")
         if p.kind not in KEY_TYPES:
             raise MergeError(f"ไม่รู้จักชนิด key: {p.kind}")
-
-    if st.dup_mode not in DUP_MODES:
-        raise MergeError(f"ไม่รู้จักวิธีจัดการ key ซ้ำ: {st.dup_mode}")
+        if p.kind == "date_range" and (not p.col_b2 or p.col_b2 not in b.columns):
+            raise MergeError(f"key '{p.col_a}' แบบช่วงวันที่: ยังไม่ได้เลือกคอลัมน์วันสิ้นสุดใน B")
+    if sum(p.is_special() for p in st.pairs) > 1:
+        raise MergeError("ใช้ key แบบพิเศษ (วันที่ ±วัน / ช่วงวันที่ / ชื่อใกล้เคียง) ได้ครั้งละ 1 key — key อื่นต้องตรงกันพอดี")
 
     keys = [f"__k{i}" for i in range(len(st.pairs))]
     notes_a, notes_b = {}, {}
     ka = [_key_expr(a, p.col_a, p, k, notes_a) for p, k in zip(st.pairs, keys)]
     kb = [_key_expr(b, p.col_b, p, k, notes_b) for p, k in zip(st.pairs, keys)]
-    kinds = {p.col_a: p.kind for p in st.pairs} | {p.col_b: p.kind for p in st.pairs}
+    key_end = None
+    for p in st.pairs:
+        if p.kind == "date_range":
+            key_end = "__kend"
+            kb.append(_key_expr(b, p.col_b2, p, key_end, notes_b, kind="date"))
 
     key_a_cols = {p.col_a for p in st.pairs}
-    key_b_cols = {p.col_b for p in st.pairs}
+    key_b_cols = {p.col_b for p in st.pairs} | {p.col_b2 for p in st.pairs if p.col_b2}
     if st.b_columns is None:
         b_cols = [c for c in b.columns if c not in key_b_cols]
     else:
@@ -605,8 +789,9 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
         if missing:
             raise MergeError("ไม่พบคอลัมน์ในไฟล์ B: " + ", ".join(missing))
         b_cols = list(dict.fromkeys(st.b_columns))
-    targets = {}
-    if st.how not in ("anti_a", "anti_b"):
+    anti = st.how in ("anti_a", "anti_b")
+    targets, compares = {}, {}
+    if not anti:
         for cb_, ca_ in (st.targets or {}).items():
             if not ca_ or cb_ not in b_cols:
                 continue
@@ -615,8 +800,14 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             if ca_ in key_a_cols:
                 raise MergeError(f"ห้ามเติมข้อมูลลงคอลัมน์ key '{ca_}' — เลือกคอลัมน์อื่น")
             targets[cb_] = ca_
+        for cb_, ca_ in (st.compares or {}).items():
+            if not ca_:
+                continue
+            if cb_ not in b.columns or ca_ not in a.columns:
+                raise MergeError(f"เทียบค่าไม่ได้: ไม่พบคอลัมน์ '{cb_}' (B) หรือ '{ca_}' (A)")
+            compares[cb_] = ca_
 
-    # ตั้งชื่อคอลัมน์จาก B ที่ซ้ำกับ A
+    # ตั้งชื่อคอลัมน์จาก B (ชื่อซ้ำกับ A → เติม (B)); คอลัมน์ที่ใช้เติม/เทียบอย่างเดียวใช้ชื่อภายใน
     status_col = _unique_name(STATUS_COL, set(a.columns))
     taken = set(a.columns) | {status_col}
     rename_b = {}
@@ -625,30 +816,57 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             c if c not in taken else _unique_name(f"{c} (B)", taken))
         taken.add(new)
         rename_b[c] = new
+    cmp_src = {}
+    for i, cb_ in enumerate(compares):
+        cmp_src[cb_] = f"__cmp_src_{i}"
+    need_b = list(dict.fromkeys([*b_cols, *compares]))
 
-    A = a.with_columns(ka).with_row_index("__ra").with_columns(pl.lit(True).alias("__inA"))
-    B_all = b.with_columns(kb).with_row_index("__rb")
-    nonnull = pl.all_horizontal([pl.col(k).is_not_null() for k in keys])
-    Bsel = B_all.select(["__rb", *keys, *b_cols])
+    A = a.with_columns(ka).with_row_index("__ra")
+    B = b.with_columns(kb).with_row_index("__rb")
+    pairs = _make_pairs(A, B, st, keys, key_end)
+    n_pairs_by_a = pairs.group_by("__ra").len("__cnt")
+    used_b = pairs.select("__rb").unique()      # แถวของ B ที่มีคู่ (ก่อนเลือกแถวแรก/สุดท้าย)
+
+    # ---- เลือกแถวเมื่อ B มีหลายแถวต่อ 1 แถวของ A
     if st.dup_mode in ("first", "last"):
-        Bsel = pl.concat([Bsel.filter(nonnull).unique(subset=keys, keep=st.dup_mode, maintain_order=True),
-                          Bsel.filter(~nonnull)]).sort("__rb")
-    elif st.dup_mode == "concat":
-        aggs = [pl.col("__rb").min()]
-        for c in b_cols:
-            v = pl.col(c).filter(pl.col(c).is_not_null() & (pl.col(c).str.strip_chars() != ""))
-            aggs.append(v.unique(maintain_order=True).str.join(", ").alias(c))
-        g = Bsel.filter(nonnull).group_by(keys, maintain_order=True).agg(aggs)
-        g = g.with_columns([pl.when(pl.col(c) == "").then(None).otherwise(pl.col(c)).alias(c) for c in b_cols])
-        Bsel = pl.concat([g.select(Bsel.columns), Bsel.filter(~nonnull)]).sort("__rb")
-    B = Bsel.rename(rename_b).with_columns(pl.lit(True).alias("__inB"))
+        pairs = (pairs.sort(["__ra", "__dist", "__rb"], descending=[False, False, st.dup_mode == "last"])
+                 .unique(subset="__ra", keep="first", maintain_order=True))
+    Bvals = B.select("__rb", *[pl.col(c) for c in need_b])
+    if st.dup_mode in ("concat", "sum") and not anti:
+        aggs = [pl.col("__rb").min(), pl.col("__dist").min(), pl.col("__score").max()]
+        num_cols = set()
+        if st.dup_mode == "sum":
+            for c in need_b:
+                nn = b.get_column(c).drop_nulls()
+                nn = nn.filter(nn.str.strip_chars() != "")
+                if nn.len() and nn.str.replace_all(r"[,\s฿]|บาท", "").cast(pl.Float64, strict=False).null_count() == 0:
+                    num_cols.add(c)
+        for c in need_b:
+            if c in num_cols:
+                aggs.append(_fmt_num(_num_expr(c).sum()).alias(c))
+            else:
+                v = pl.col(c).filter(pl.col(c).is_not_null() & (pl.col(c).str.strip_chars() != ""))
+                aggs.append(v.unique(maintain_order=True).str.join(", ").alias(c))
+        matched = pairs.join(Bvals, on="__rb", how="left").group_by("__ra", maintain_order=True).agg(aggs)
+        matched = matched.with_columns([pl.when(pl.col(c) == "").then(None).otherwise(pl.col(c)).alias(c) for c in need_b])
+    else:
+        matched = pairs.join(Bvals, on="__rb", how="left")
+    ren = {c: rename_b[c] for c in b_cols}
+    extra_cmp = {c: cmp_src[c] for c in compares}
+    matched = matched.with_columns([pl.col(c).alias(extra_cmp[c]) for c in compares]).rename(ren)
+    matched = matched.with_columns(pl.lit(True).alias("__inB"))
 
-    j = A.join(B, on=keys, how="full", coalesce=True, nulls_equal=False, maintain_order="left_right")
+    left = (A.with_columns(pl.lit(True).alias("__inA")).join(matched, on="__ra", how="left", maintain_order="left")
+            .sort(["__ra", "__rb"], nulls_last=True))
+    only_b_full = B.join(used_b, on="__rb", how="anti").sort("__rb")
+    only_b = only_b_full.select(b.columns)
+    b_only_rows = only_b_full.select(["__rb", *keys, *need_b]).with_columns(
+        [pl.col(c).alias(extra_cmp[c]) for c in compares]).rename(ren).with_columns(pl.lit(True).alias("__inB"))
+    j = pl.concat([left, b_only_rows], how="diagonal_relaxed")
     j = j.with_columns(
         pl.when(pl.col("__inA").is_not_null() & pl.col("__inB").is_not_null()).then(pl.lit(ST_MATCH))
         .when(pl.col("__inA").is_not_null()).then(pl.lit(ST_NOT_IN_B))
-        .otherwise(pl.lit(ST_NOT_IN_A)).alias(status_col)
-    ).sort(["__ra", "__rb"], nulls_last=True)
+        .otherwise(pl.lit(ST_NOT_IN_A)).alias(status_col))
 
     # ---- สถิติ
     def null_keys(ks: list[pl.Series]) -> int:
@@ -660,23 +878,21 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
     def dups(df: pl.DataFrame, ks: list[pl.Series]) -> tuple[int, int, pl.DataFrame]:
         """แถวที่ key ซ้ำ เรียงตาม key ให้แถวที่ซ้ำกันอยู่ติดกัน พร้อมจำนวนครั้งที่ซ้ำ"""
         kdf = pl.DataFrame(ks).with_row_index("__r")
-        cnt = kdf.drop_nulls(keys).group_by(keys).len("__n").filter(pl.col("__n") > 1)
+        kk = [s.name for s in ks]
+        cnt = kdf.drop_nulls(kk).group_by(kk).len("__n").filter(pl.col("__n") > 1)
         if cnt.height == 0:
             return 0, 0, df.clear()
-        rows = (kdf.join(cnt, on=keys, how="inner").sort([*keys, "__r"])
+        rows = (kdf.join(cnt, on=kk, how="inner").sort([*kk, "__r"])
                 .select("__r", "__n").with_row_index("__o"))
         name = _unique_name("จำนวนซ้ำ", set(df.columns))
         out = (df.with_row_index("__r").join(rows, on="__r", how="inner").sort("__o")
                .select([pl.col("__n").alias(name), *[pl.col(c) for c in df.columns]]))
         return cnt.height, int(cnt["__n"].sum()), out
 
-    a_matched_rows = int(j.filter(pl.col(status_col) == ST_MATCH).select(pl.col("__ra").n_unique()).item())
+    a_matched_rows = int(pairs["__ra"].n_unique()) if pairs.height else 0
     dup_a_keys, dup_a_rows, dups_a = dups(a, ka)
-    dup_b_keys, dup_b_rows, dups_b = dups(b, kb)
-
+    dup_b_keys, dup_b_rows, dups_b = dups(b, kb[:len(keys)])
     only_a = j.filter(pl.col(status_col) == ST_NOT_IN_B).select(a.columns)
-    a_keys = A.select(keys).drop_nulls().unique()
-    only_b = B_all.join(a_keys, on=keys, how="anti", nulls_equal=False).sort("__rb").select(b.columns)
     b_matched_rows = b.height - only_b.height
 
     out_a_cols = list(a.columns)
@@ -686,9 +902,11 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
         for p in st.pairs:
             key_cols_out.append(_unique_name(f"KEY_{p.col_a}", taken))
             taken.add(key_cols_out[-1])
-    count_col = None
-    fill_mask = None
+    count_col = score_col = None
+    fill_mask = mismatch_mask = mismatch = None
     filled: dict[str, int] = {}
+    cmp_stats: dict[str, int] = {}
+    has_fuzzy = any(p.kind == "fuzzy" for p in st.pairs)
 
     if st.how == "anti_a":
         result = only_a
@@ -701,7 +919,38 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             r = j.filter(pl.col(status_col) == ST_MATCH)
         else:
             r = j
-        # เติม / เขียนทับคอลัมน์เดิมของ A ด้วยค่าจาก B
+        # ---- เทียบค่า (ก่อนเติมข้อมูล เพื่อเทียบกับค่าเดิมของ A)
+        cmp_cols = []
+        for i, (cb_, ca_) in enumerate(compares.items()):
+            src = cmp_src[cb_]
+            kind, _ = guess_kind(a.get_column(ca_).drop_nulls().head(300).to_list(), ca_,
+                                 b.get_column(cb_).drop_nulls().head(300).to_list(), cb_)
+            name = _unique_name(f"เทียบ {ca_} กับ {cb_}", taken)
+            taken.add(name)
+            ok = r.get_column(status_col) == ST_MATCH
+            if kind == "number":
+                va, vb = r.select(_num_expr(ca_)).to_series(), r.select(_num_expr(src)).to_series()
+                same = (va.is_null() & vb.is_null()) | ((va - vb).abs() <= 0.005)
+                diff = r.select(_fmt_num(_num_expr(ca_) - _num_expr(src))).to_series()
+                txt = pl.Series([f" (ต่าง {d})" if d is not None else "" for d in diff.to_list()], dtype=pl.String)
+            else:
+                k = "date" if kind == "date" else ("digits" if kind == "digits" else "text")
+                na = _key_expr(r, ca_, KeyPair(ca_, cb_, k), "x", {})
+                nb = _key_expr(r, src, KeyPair(ca_, cb_, k), "y", {})
+                same = (na.is_null() & nb.is_null()) | (na == nb)
+                txt = pl.Series([""] * r.height, dtype=pl.String)
+            same = same.fill_null(False)
+            mm = ok & ~same
+            raw_a = r.get_column(ca_).fill_null("(ว่าง)")
+            raw_b = r.get_column(src).fill_null("(ว่าง)")
+            val = pl.Series([
+                (None if not o else ("ตรงกัน" if not m else f"ไม่ตรง: A={x} | B={y}{t}"))
+                for o, m, x, y, t in zip(ok.to_list(), mm.to_list(), raw_a.to_list(), raw_b.to_list(), txt.to_list())
+            ], dtype=pl.String)
+            r = r.with_columns(val.alias(name), mm.alias(f"__mm{i}"))
+            cmp_cols.append((name, f"__mm{i}"))
+            cmp_stats[name] = int(mm.sum())
+        # ---- เติม / เขียนทับคอลัมน์เดิมของ A ด้วยค่าจาก B
         mask_cols = []
         for i, (cb_, ca_) in enumerate(targets.items()):
             src = rename_b[cb_]
@@ -714,14 +963,19 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             filled[ca_] = filled.get(ca_, 0) + int(r.get_column(m).sum())
             mask_cols.append((ca_, m))
         if st.add_count:
-            cnt = B_all.filter(nonnull).group_by(keys).len("__cnt")
-            r = r.join(cnt, on=keys, how="left", nulls_equal=False, maintain_order="left")
+            r = r.join(n_pairs_by_a, on="__ra", how="left", maintain_order="left")
             count_col = _unique_name(COUNT_COL, taken)
             taken.add(count_col)
+        if has_fuzzy:
+            score_col = _unique_name(SCORE_COL, taken)
+            taken.add(score_col)
         sel = [pl.col(c) for c in out_a_cols] + [pl.col(c) for c in out_b_cols]
         sel += [pl.col(k).alias(n) for k, n in zip(keys, key_cols_out)]
         if count_col:
-            sel.append(pl.col("__cnt").fill_null(0).alias(count_col))
+            sel.append(pl.when(pl.col("__inA").is_not_null()).then(pl.col("__cnt").fill_null(0)).alias(count_col))
+        if score_col:
+            sel.append(pl.col("__score").round(1).alias(score_col))
+        sel += [pl.col(n) for n, _ in cmp_cols]
         sel.append(pl.col(status_col))
         result = r.select(sel)
         if mask_cols:
@@ -729,51 +983,62 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
             for ca_, m in mask_cols:
                 fm[ca_] = (fm[ca_] | r.get_column(m)) if ca_ in fm else r.get_column(m)
             fill_mask = pl.DataFrame([v.alias(k) for k, v in fm.items()])
+        if cmp_cols:
+            mismatch_mask = pl.DataFrame([r.get_column(m).alias(n) for n, m in cmp_cols])
+            anym = mismatch_mask.select(pl.any_horizontal(pl.all())).to_series()
+            mismatch = result.filter(anym)
 
     stats = {
         "rows_a": a.height, "rows_b": b.height,
-        "null_key_a": null_keys(ka), "null_key_b": null_keys(kb),
+        "null_key_a": null_keys(ka), "null_key_b": null_keys(kb[:len(keys)]),
         "matched_a": a_matched_rows, "unmatched_a": only_a.height,
         "matched_b": b_matched_rows, "unmatched_b": only_b.height,
         "dup_a_keys": dup_a_keys, "dup_a_rows": dup_a_rows,
         "dup_b_keys": dup_b_keys, "dup_b_rows": dup_b_rows,
         "result_rows": result.height, "result_cols": result.width,
-        "filled": filled,
+        "filled": filled, "compare": cmp_stats,
+        "mismatch_rows": mismatch.height if mismatch is not None else 0,
+        "fuzzy_rows": int(pairs.filter(pl.col("__score") < 100).select(pl.col("__ra").n_unique()).item()) if has_fuzzy and pairs.height else 0,
     }
 
     warnings = []
-    if dup_b_keys and st.how in ("left", "inner", "full"):
-        base = f"ไฟล์ B มี key ซ้ำ {dup_b_keys:,} ค่า ({dup_b_rows:,} แถว)"
+    multi = int((n_pairs_by_a["__cnt"] > 1).sum()) if n_pairs_by_a.height else 0
+    if multi and st.how in ("left", "inner", "full"):
+        base = f"แถวของ A {multi:,} แถว พบใน B มากกว่า 1 แถว"
         if st.dup_mode == "all":
             extra = result.height - a.height if st.how == "left" else 0
-            warnings.append(base + " — แถวของ A ที่ตรงกับ key เหล่านี้จะถูกทำซ้ำ"
+            warnings.append(base + " — แถวของ A เหล่านี้จะถูกทำซ้ำ"
                             + (f" ผลลัพธ์จึงมี {result.height:,} แถว (มากกว่า A อยู่ {extra:,} แถว)" if extra > 0 else "")
-                            + " · เปลี่ยนวิธีจัดการ key ซ้ำได้ที่ ② หรือดูชีต \"key ซ้ำใน B\"")
+                            + " · เปลี่ยนวิธีจัดการได้ที่ ② (ถ้า key ใน B ซ้ำ)")
         else:
-            warnings.append(base + f" — {DUP_MODES[st.dup_mode]} (รายการซ้ำทั้งหมดอยู่ในชีต \"key ซ้ำใน B\")")
-    elif dup_b_keys:
-        warnings.append(f"ไฟล์ B มี key ซ้ำ {dup_b_keys:,} ค่า ({dup_b_rows:,} แถว)")
+            warnings.append(base + f" — {DUP_MODES[st.dup_mode]}")
+    if dup_b_keys:
+        warnings.append(f"ไฟล์ B มี key ซ้ำ {dup_b_keys:,} ค่า ({dup_b_rows:,} แถว) — ดูชีต \"key ซ้ำใน B\"")
     if dup_a_keys:
         warnings.append(f"ไฟล์ A มี key ซ้ำ {dup_a_keys:,} ค่า ({dup_a_rows:,} แถว) — ดูชีต \"key ซ้ำใน A\"")
     bad_msg = {"date": "อ่านเป็นวันที่ไม่ได้", "number": "อ่านเป็นตัวเลขไม่ได้"}
     for side, notes in (("A", notes_a), ("B", notes_b)):
-        for col, (n_sci, n_bad, _) in notes.items():
+        for col, (n_sci, n_bad, _, kind) in notes.items():
             if n_sci:
                 warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มีตัวเลขแบบ E+ จำนวน {n_sci:,} ค่า — Excel อาจทำให้หลักท้ายหายไปแล้ว ควรตรวจแถวเหล่านี้")
             if n_bad:
-                warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มี {n_bad:,} ค่าที่{bad_msg.get(kinds.get(col), 'อ่านไม่ได้')} (ใช้ค่าเดิมจับคู่แทน)")
+                warnings.append(f"ไฟล์ {side} คอลัมน์ '{col}' มี {n_bad:,} ค่าที่{bad_msg.get(kind, 'อ่านไม่ได้')} (ใช้ค่าเดิมจับคู่แทน)")
     if stats["null_key_a"]:
         warnings.append(f"ไฟล์ A มี {stats['null_key_a']:,} แถวที่ key ว่าง (จะไม่ถูกจับคู่)")
     if stats["null_key_b"]:
         warnings.append(f"ไฟล์ B มี {stats['null_key_b']:,} แถวที่ key ว่าง (จะไม่ถูกจับคู่)")
+    if stats["fuzzy_rows"]:
+        warnings.append(f"มี {stats['fuzzy_rows']:,} แถวที่จับคู่ด้วยชื่อใกล้เคียง (ไม่ตรงพอดี) — ควรตรวจซ้ำในคอลัมน์ \"{SCORE_COL}\"")
+    if stats["mismatch_rows"]:
+        warnings.append(f"มี {stats['mismatch_rows']:,} แถวที่ค่าไม่ตรงกัน — ดูชีต \"ค่าไม่ตรงกัน\"")
     if a.height and b.height and a_matched_rows == 0:
         warnings.append("ไม่มีแถวใดจับคู่ได้เลย — ลองตรวจว่าเลือกคอลัมน์ key และชนิด key ถูกต้อง")
 
     examples = []
     for side, notes in (("A", notes_a), ("B", notes_b)):
-        for col, (_, _, pairs) in notes.items():
+        for col, (_, _, prs, _) in notes.items():
             shown = 0
-            for old, new in pairs:
+            for old, new in prs:
                 if new is not None and old != new:
                     examples.append((f"{side}: {col}", old, new))
                     shown += 1
@@ -782,7 +1047,7 @@ def merge(a: pl.DataFrame, b: pl.DataFrame, st: MergeSettings) -> MergeResult:
 
     return MergeResult(result=result, only_a=only_a, only_b=only_b, stats=stats, warnings=warnings,
                        examples=examples, status_col=status_col, fill_mask=fill_mask,
-                       dups_a=dups_a, dups_b=dups_b)
+                       dups_a=dups_a, dups_b=dups_b, mismatch=mismatch, mismatch_mask=mismatch_mask)
 
 
 # ---------------------------------------------------------------- บันทึกผล
@@ -867,13 +1132,29 @@ def _autowidth(df: pl.DataFrame) -> list[float]:
 FILL_BG = "#DCFCE7"   # ช่องที่ถูกเติม/เขียนทับจาก B
 MISS_BG = "#FDE2E1"   # แถวที่ไม่พบใน B
 NEW_BG = "#FFF2CC"    # แถวที่มีเฉพาะใน B
+MISMATCH_BG = "#FFE0B2"  # ผลเทียบที่ค่าไม่ตรงกัน
+
+
+def _protect_sheets(sheets, protect):
+    if protect is None or not protect.active():
+        return sheets
+    from .protect import ProtectError, protect_frame
+    try:
+        protect.validate()
+        tools: dict = {}
+        return [(n, protect_frame(df, protect, tools)) for n, df in sheets]
+    except ProtectError as e:
+        raise MergeError(str(e))
 
 
 def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]],
-                convert_types: bool = True, progress=None, cancel=None) -> None:
+                convert_types: bool = True, progress=None, cancel=None, protect=None) -> None:
     import xlsxwriter
 
-    sheets = excel_sheets(res)
+    orig = excel_sheets(res)
+    sheets = _protect_sheets(orig, protect)
+    main_df = sheets[0][1]
+    protected = set(protect.columns) if protect is not None and protect.active() else set()
     for name, df in sheets:
         if df.height + 1 > EXCEL_MAX_ROWS:
             raise MergeError(f"ชีต '{name}' มี {df.height:,} แถว เกินขีดจำกัดของ Excel (1,048,575 แถว)\nให้บันทึกเป็น CSV แทน")
@@ -901,7 +1182,7 @@ def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]]
             return cache[k]
 
         row_bg = {ST_NOT_IN_B: MISS_BG, ST_NOT_IN_A: NEW_BG}
-        types = decide_types([df for _, df in sheets], {res.status_col}) if convert_types else {}
+        types = decide_types([df for _, df in sheets], {res.status_col} | protected) if convert_types else {}
         for name, df in sheets:
             out = smart_types(df, types=types) if convert_types else df
             ws = wb.add_worksheet(name)
@@ -916,27 +1197,30 @@ def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]]
             for ci, c in enumerate(out.columns):
                 ws.write_string(0, ci, c, f_head)
             kinds = [1 if out.schema[c] == pl.Date else 2 if out.schema[c] == pl.Datetime else 0 for c in out.columns]
-            main = df is res.result
+            main = df is main_df
             st_idx = out.columns.index(res.status_col) if (main and res.status_col in out.columns) else -1
             mask_idx = []
             if main and res.fill_mask is not None:
-                mask_idx = [(out.columns.index(c), res.fill_mask.get_column(c).to_list())
+                mask_idx = [(out.columns.index(c), res.fill_mask.get_column(c).to_list(), FILL_BG)
                             for c in res.fill_mask.columns if c in out.columns]
+            if main and res.mismatch_mask is not None:
+                mask_idx += [(out.columns.index(c), res.mismatch_mask.get_column(c).to_list(), MISMATCH_BG)
+                             for c in res.mismatch_mask.columns if c in out.columns]
             ncol = out.width
             plain = [fmt(None, kinds[ci]) for ci in range(ncol)]
             by_bg = {bgc: [fmt(bgc, kinds[ci]) for ci in range(ncol)] for bgc in (MISS_BG, NEW_BG)}
-            green = [fmt(FILL_BG, kinds[ci]) for ci in range(ncol)]
+            hl = {bgc: [fmt(bgc, kinds[ci]) for ci in range(ncol)] for bgc in (FILL_BG, MISMATCH_BG)}
             w_str, w_num, w_dt, w_blank = ws.write_string, ws.write_number, ws.write_datetime, ws.write_blank
             date_cols = {ci for ci in range(ncol) if kinds[ci] == 1}
             for ri, row in enumerate(out.iter_rows(), start=1):
                 bg = row_bg.get(row[st_idx]) if st_idx >= 0 else None
                 fl = by_bg[bg] if bg else plain
                 if mask_idx:
-                    filled = [ci for ci, m in mask_idx if m[ri - 1]]
-                    if filled:
+                    marked = [(ci, c) for ci, m, c in mask_idx if m[ri - 1]]
+                    if marked:
                         fl = list(fl)
-                        for ci in filled:
-                            fl[ci] = green[ci]
+                        for ci, c in marked:
+                            fl[ci] = hl[c][ci]
                         bg = bg or FILL_BG
                 for ci, v in enumerate(row):
                     f = fl[ci]
@@ -985,7 +1269,8 @@ def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]]
         progress(1.0)
 
 
-def write_csv(df: pl.DataFrame, path: str) -> None:
+def write_csv(df: pl.DataFrame, path: str, protect=None) -> None:
+    df = _protect_sheets([("x", df)], protect)[0][1]
     _check_writable(path)
     tmp = path + ".tmp-openthai"
     try:
@@ -1003,7 +1288,8 @@ def write_csv(df: pl.DataFrame, path: str) -> None:
                 pass
 
 
-def summary_rows(res: MergeResult, st: MergeSettings, file_a: str, file_b: str) -> list[tuple[str, str]]:
+def summary_rows(res: MergeResult, st: MergeSettings, file_a: str, file_b: str,
+                 protect=None) -> list[tuple[str, str]]:
     from . import APP_NAME, __version__, CREDIT
     s = res.stats
     rows = [
@@ -1016,6 +1302,12 @@ def summary_rows(res: MergeResult, st: MergeSettings, file_a: str, file_b: str) 
         extra = ""
         if p.kind == "digits":
             extra = " (ตัด 0 นำหน้า)" if p.width <= 0 else f" (เติม 0 ให้ครบ {p.width} หลัก)"
+        elif p.kind == "date" and p.tolerance > 0:
+            extra = f" (ยอมให้ต่างกัน ±{p.tolerance} วัน)"
+        elif p.kind == "date_range":
+            extra = f" (A อยู่ระหว่าง B[{p.col_b}] ถึง B[{p.col_b2}])"
+        elif p.kind == "fuzzy":
+            extra = f" (คะแนนความเหมือนอย่างน้อย {p.threshold})"
         rows.append((f"key {i}", f"A[{p.col_a}] = B[{p.col_b}] — {KEY_TYPES[p.kind]}{extra}"))
     if st.how in ("left", "inner", "full"):
         rows.append(("เมื่อ key ใน B ซ้ำ", DUP_MODES[st.dup_mode]))
@@ -1024,6 +1316,15 @@ def summary_rows(res: MergeResult, st: MergeSettings, file_a: str, file_b: str) 
                 rows.append((f"เติมข้อมูล {cb_} (B) → {ca_} (A)",
                              ("เขียนทับค่าเดิม" if st.overwrite else "เติมเฉพาะช่องที่ว่าง")
                              + f" — {s.get('filled', {}).get(ca_, 0):,} ช่อง (ระบายสีเขียว)"))
+        for name, n in s.get("compare", {}).items():
+            rows.append((name, f"ค่าไม่ตรงกัน {n:,} แถว (ระบายสีส้ม, ดูชีต ค่าไม่ตรงกัน)"))
+    if protect is not None and protect.active():
+        from .protect import METHODS
+        rows.append(("การปกป้องข้อมูลส่วนบุคคล", ""))
+        for col, m in protect.columns.items():
+            if m in METHODS:
+                rows.append((f"คอลัมน์ {col}", METHODS[m]))
+        rows.append(("หมายเหตุ", "ไม่มีการบันทึกรหัสผ่านหรือรหัสลับไว้ในไฟล์นี้หรือในโปรแกรม"))
     rows += [
         ("ผลการจับคู่", ""),
         ("แถวในไฟล์ A", f"{s['rows_a']:,}"),
@@ -1038,3 +1339,73 @@ def summary_rows(res: MergeResult, st: MergeSettings, file_a: str, file_b: str) 
         rows += [(f"{i}.", w) for i, w in enumerate(res.warnings, 1)]
     rows += [("", ""), ("ผู้พัฒนา", CREDIT)]
     return rows
+
+
+# ---------------------------------------------------------------- แม่แบบการตั้งค่า
+
+TEMPLATE_VERSION = 1
+
+
+def settings_to_dict(st: MergeSettings) -> dict:
+    from dataclasses import asdict
+    d = asdict(st)
+    d["template_version"] = TEMPLATE_VERSION
+    return d
+
+
+def settings_from_dict(d: dict) -> MergeSettings:
+    try:
+        pairs = [KeyPair(**{k: v for k, v in p.items() if k in KeyPair.__dataclass_fields__}) for p in d.get("pairs", [])]
+        kw = {k: v for k, v in d.items() if k in MergeSettings.__dataclass_fields__ and k != "pairs"}
+        return MergeSettings(pairs=pairs, **kw)
+    except (TypeError, AttributeError) as e:
+        raise MergeError(f"ไฟล์แม่แบบไม่ถูกต้อง ({e})")
+
+
+def decrypt_file(src: str, dst: str, password: str, progress=None) -> int:
+    """ถอดรหัสทุกช่องที่เป็น ENC1:… ในทุกชีตของไฟล์ แล้วบันทึกเป็นไฟล์ใหม่ — คืนจำนวนช่องที่ถอด"""
+    from .protect import Decryptor, ProtectError, decrypt_frame
+    if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(dst)):
+        raise MergeError("ห้ามบันทึกทับไฟล์ต้นฉบับ — ตั้งชื่อไฟล์ใหม่")
+    dec = Decryptor(password)
+    names = list_sheets(src) if file_kind(src) == "excel" else [None]
+    out, total = [], 0
+    try:
+        for i, n in enumerate(names):
+            df = load_table(src, n, 1)
+            df, k = decrypt_frame(df, dec)
+            total += k
+            out.append((n or "ข้อมูล", df))
+            if progress:
+                progress((i + 1) / len(names) * 0.5)
+    except ProtectError as e:
+        raise MergeError(str(e))
+    if total == 0:
+        raise MergeError("ไม่พบข้อมูลที่เข้ารหัส (ENC1:…) ในไฟล์นี้")
+    if dst.lower().endswith(".csv"):
+        write_csv(out[0][1], dst)
+    else:
+        _check_writable(dst)
+        import xlsxwriter
+        tmp = dst + ".tmp-openthai"
+        try:
+            wb = xlsxwriter.Workbook(tmp, {"constant_memory": True, "strings_to_numbers": False,
+                                           "strings_to_formulas": False, "strings_to_urls": False})
+            head = wb.add_format({"bold": True, "bg_color": "#0F766E", "font_color": "#FFFFFF"})
+            for name, df in out:
+                ws = wb.add_worksheet(name[:31])
+                ws.freeze_panes(1, 0)
+                for ci, c in enumerate(df.columns):
+                    ws.write_string(0, ci, c, head)
+                for ri, row in enumerate(df.iter_rows(), start=1):
+                    for ci, v in enumerate(row):
+                        if v is not None:
+                            ws.write_string(ri, ci, str(v))
+            wb.close()
+            os.replace(tmp, dst)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+    if progress:
+        progress(1.0)
+    return total

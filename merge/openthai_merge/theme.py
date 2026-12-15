@@ -210,6 +210,9 @@ QScrollBar::handle:hover {{ background: {c['MUTED']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 QSplitter::handle {{ background: transparent; }}
+QToolButton#More {{ background: {c['CARD2']}; border: 1px solid {c['BORDER']}; border-radius: 7px; padding: 5px 8px; }}
+QToolButton#More:hover {{ background: {c['BORDER']}; }}
+QToolButton#More::menu-indicator {{ image: none; width: 0; }}
 QToolButton#Del {{ background: transparent; border: none; color: {c['MUTED']}; font-size: 11pt; padding: 0 6px; }}
 QToolButton#Del:hover {{ color: {c['ERR']}; }}
 QToolButton#Help {{ background: {c['CARD2']}; border: 1px solid {c['BORDER']}; border-radius: 9px; color: {c['ACCENT']};

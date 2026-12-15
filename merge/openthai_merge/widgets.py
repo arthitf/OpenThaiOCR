@@ -33,6 +33,8 @@ KEY_EXPLAIN = {
     "text": "ตัดช่องว่างและเครื่องหมาย (- . , / ฯลฯ) ไม่สนตัวพิมพ์เล็ก/ใหญ่ และแก้สระอำที่พิมพ์แยก",
     "date": "อ่านวันที่ได้หลายแบบ ทั้ง พ.ศ./ค.ศ. และชื่อเดือนไทย แล้วแปลงเป็นวันเดียวกัน (อ่านแบบ วัน/เดือน/ปี)",
     "exact": "ไม่แปลงอะไรเลย ต้องพิมพ์ตรงกันทุกตัวอักษร (ตัดเฉพาะช่องว่างหัว-ท้าย)",
+    "date_range": "วันที่ของ A ต้องอยู่ระหว่างวันเริ่มถึงวันสิ้นสุดใน B (สิ้นสุดว่าง = ยังมีผล) เช่น วันรับบริการอยู่ในช่วงสิทธิมีผล",
+    "fuzzy": "ชื่อที่สะกดต่างกันเล็กน้อยก็จับคู่ได้ ตามคะแนนความเหมือนขั้นต่ำ มีคอลัมน์คะแนนให้ตรวจซ้ำ",
 }
 KEY_SAMPLES = {
     "digits": ["1-2345-67890-12-3", "๑๒๓๔๕๖๗๘๙๐๑๒๓", "1234567890123.0", "04223"],
@@ -41,7 +43,10 @@ KEY_SAMPLES = {
     "text": ["นาย  สมชาย", "hn-001", " AbC "],
     "date": ["05/01/2569", "5 ม.ค. 69", "2026-01-05 00:00:00", "20260105"],
     "exact": [" A-01 ", "a-01"],
+    "date_range": ["05/01/2569"],
+    "fuzzy": ["นาย สมชาย ใจดี", "สมชาย ใจดีย์"],
 }
+_BASE = {"date_range": "date", "fuzzy": "name"}
 
 # ตัวอย่างข้อมูลสำหรับภาพอธิบาย
 _EX_A = [("1", "สมชาย"), ("2", "สมหญิง"), ("3", "สมศรี")]
@@ -247,7 +252,7 @@ class ExampleCanvas(QWidget):
 def key_examples_html(kind: str, width: int = 0, samples=None) -> str:
     rows = []
     for v in samples or KEY_SAMPLES[kind]:
-        out, _ = E.normalize_value(v, kind, width)
+        out, _ = E.normalize_value(v, _BASE.get(kind, kind), width)
         rows.append(f"<tr><td><span>{html.escape(repr(v)[1:-1])}</span></td><td>→</td>"
                     f"<td><span><b>{html.escape(out or '(ว่าง)')}</b></span></td></tr>")
     return "<table cellpadding='2' cellspacing='0'>" + "".join(rows) + "</table>"
@@ -308,6 +313,7 @@ class HelpDialog(QDialog):
             "first": [["111", "สมชาย", "UCS"]],
             "last": [["111", "สมชาย", "OFC"]],
             "concat": [["111", "สมชาย", "UCS, OFC"]],
+            "sum": [["111", "สมชาย", "UCS, OFC (ยอดเงินรวมกัน เช่น 700 + 300 = 1000)"]],
         }
         for k, v in E.DUP_MODES.items():
             parts.append(f"<tr><td valign='top' width='230'><b>{html.escape(v)}</b></td>"
@@ -328,6 +334,21 @@ class HelpDialog(QDialog):
                      + mini(["key", "เบอร์โทร"], [["1", "089-999"], ["2", "082-222"], ["3", "087-777"]],
                             {(0, 1), (1, 1), (2, 1)})
                      + "</td></tr></table>")
+        parts.append(f"<h2 style='color:{c['ACCENT']}'>ตัวเลือกขั้นสูง</h2><ul>"
+                     "<li><b>วันที่ ± วัน</b> — ชนิด key วันที่ ตั้งช่องตัวเลือกเป็น ±3 วัน แล้ววันรับบริการ 05/01 จะจับคู่กับ 02/01–08/01 ได้ "
+                     "(มีหลายแถวในช่วง → เลือกวันที่ใกล้ที่สุดก่อน)</li>"
+                     "<li><b>วันที่อยู่ในช่วงของ B</b> — เลือกคอลัมน์วันเริ่มใน B และวันสิ้นสุดในช่องตัวเลือก เช่น ตรวจว่าวันรับบริการอยู่ในช่วงที่สิทธิมีผล</li>"
+                     "<li><b>ชื่อใกล้เคียง (fuzzy)</b> — ตั้งคะแนนความเหมือนขั้นต่ำ เช่น 85% ผลลัพธ์มีคอลัมน์คะแนนให้ตรวจซ้ำ "
+                     "ใช้คู่กับ key อื่น (เช่น รหัสหน่วยบริการ) จะแม่นและเร็วกว่า</li>"
+                     "<li>ใช้ key แบบพิเศษ 3 แบบนี้ได้ครั้งละ 1 key — key อื่นต้องตรงกันพอดี</li>"
+                     "<li><b>สรุปยอดจาก B</b> — ที่ ถ้า key ใน B ซ้ำ เลือก สรุปยอด: คอลัมน์ตัวเลขรวมกัน คอลัมน์ข้อความรวมในช่องเดียว</li>"
+                     "<li><b>เทียบค่ากับ A</b> — ติ๊ก เทียบค่ากับ A (ขั้นสูง) ที่ช่อง ③ แล้วเลือกคอลัมน์ A ที่จะเทียบ "
+                     "ค่าไม่ตรงจะระบายสีส้มและแยกชีต ค่าไม่ตรงกัน (ตัวเลขต่างได้ไม่เกิน 0.005)</li>"
+                     "<li><b>หลายไฟล์</b> — เลือกหลายไฟล์พร้อมกัน หรือ ▾ › เพิ่มไฟล์ต่อท้าย ไฟล์จะต่อกันเป็นตารางเดียว พร้อมคอลัมน์ ไฟล์ต้นทาง</li>"
+                     "<li><b>แม่แบบ</b> — เมนู แม่แบบ › บันทึก/เปิด เก็บการตั้งค่าทั้งหมด (ไม่เก็บรหัสผ่าน) ไว้ใช้ซ้ำทุกเดือน</li>"
+                     "<li><b>ปกป้องข้อมูล</b> — ปุ่ม ปกป้องข้อมูล… เลือกเข้ารหัส (ถอดกลับได้ด้วยรหัสผ่าน) "
+                     "แปลงเป็นรหัสแทน (ถอดกลับไม่ได้ แต่คนเดียวกันได้รหัสเดียวกันทุกไฟล์) หรือปิดบังบางส่วน "
+                     "ถอดรหัสได้ที่เมนู เครื่องมือ › ถอดรหัสไฟล์</li></ul>")
         parts.append(f"<h2 style='color:{c['ACCENT']}'>โปรแกรมช่วยเลือกให้อัตโนมัติ</h2><ul>"
                      "<li><b>คู่คอลัมน์</b>: ดูชื่อที่ตรงกันก่อน (เช่น PID↔CID, HCODE↔HMAIN) ถ้าไม่เจอ จะลองเทียบค่าข้างใน "
                      "แล้วเลือกคู่ที่ค่าซ้ำกันมากที่สุด</li>"
@@ -358,3 +379,109 @@ class HelpDialog(QDialog):
         h.addStretch(1)
         h.addWidget(close)
         lay.addLayout(h)
+
+
+# ---------------------------------------------------------------- ปกป้องข้อมูลส่วนบุคคล
+
+
+class ProtectDialog(QDialog):
+    """เลือกคอลัมน์ที่จะเข้ารหัส / แปลงเป็นรหัสแทน / ปิดบัง ก่อนบันทึก (ไม่บันทึกรหัสผ่านไว้ที่ใด)"""
+
+    def __init__(self, parent, columns: list[str], spec, personal: list[str] | None = None):
+        from PySide6.QtWidgets import (QComboBox, QFormLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+                                       QTableWidget, QTableWidgetItem)
+        from .protect import METHODS
+        super().__init__(parent)
+        self._QMessageBox = QMessageBox
+        self.setWindowTitle("ปกป้องข้อมูลส่วนบุคคลในไฟล์ผลลัพธ์")
+        self.resize(640, 560)
+        lay = QVBoxLayout(self)
+        info = QLabel("เลือกวิธีให้แต่ละคอลัมน์ที่มีข้อมูลส่วนบุคคล ชีตสรุปในไฟล์ผลลัพธ์จะบอกว่าคอลัมน์ใดใช้วิธีใด "
+                      "รหัสผ่านไม่ถูกบันทึกไว้ที่ใดเลย")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        self.table = QTableWidget(len(columns), 2)
+        self.table.setHorizontalHeaderLabels(["คอลัมน์", "วิธีปกป้อง"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.combos = {}
+        for r, c in enumerate(columns):
+            it = QTableWidgetItem(c)
+            it.setFlags(Qt.ItemIsEnabled)
+            self.table.setItem(r, 0, it)
+            cb = QComboBox()
+            cb.addItem("ไม่ปกป้อง", None)
+            for k, v in METHODS.items():
+                cb.addItem(v, k)
+            cb.setCurrentIndex(max(0, cb.findData(spec.columns.get(c))))
+            cb.currentIndexChanged.connect(self._sync)
+            self.table.setCellWidget(r, 1, cb)
+            self.combos[c] = cb
+        lay.addWidget(self.table, 1)
+        self.personal = [c for c in (personal or []) if c in self.combos]
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet(f"color: {T.P['WARN']};")
+        lay.addWidget(self.hint)
+        form = QFormLayout()
+        self.pw1, self.pw2, self.secret = QLineEdit(spec.password), QLineEdit(spec.password), QLineEdit(spec.secret)
+        for w in (self.pw1, self.pw2, self.secret):
+            w.setEchoMode(QLineEdit.Password)
+        self.pw1.setPlaceholderText("อย่างน้อย 8 ตัวอักษร")
+        self.secret.setPlaceholderText("อย่างน้อย 8 ตัวอักษร — ใช้ค่าเดิมทุกครั้ง เพื่อให้ได้รหัสแทนเดียวกัน")
+        self.l1, self.l2, self.l3 = QLabel("รหัสผ่านสำหรับเข้ารหัส"), QLabel("ยืนยันรหัสผ่าน"), QLabel("รหัสลับสำหรับรหัสแทน")
+        form.addRow(self.l1, self.pw1)
+        form.addRow(self.l2, self.pw2)
+        form.addRow(self.l3, self.secret)
+        lay.addLayout(form)
+        self.warn = QLabel("<b>สำคัญ:</b> ถ้าลืมรหัสผ่าน จะถอดรหัสข้อมูลกลับไม่ได้อีกเลย ควรเก็บรหัสผ่านแยกจากไฟล์ "
+                           "ถอดรหัสได้ที่เมนู เครื่องมือ › ถอดรหัสไฟล์")
+        self.warn.setWordWrap(True)
+        lay.addWidget(self.warn)
+        h = QHBoxLayout()
+        clear = QPushButton("ไม่ปกป้องทั้งหมด")
+        clear.clicked.connect(lambda: [cb.setCurrentIndex(0) for cb in self.combos.values()])
+        ok, cancel = QPushButton("ตกลง"), QPushButton("ยกเลิก")
+        ok.setObjectName("Accent")
+        ok.clicked.connect(self._accept)
+        cancel.clicked.connect(self.reject)
+        h.addWidget(clear)
+        h.addStretch(1)
+        h.addWidget(cancel)
+        h.addWidget(ok)
+        lay.addLayout(h)
+        self._sync()
+
+    def _methods(self) -> dict:
+        return {c: cb.currentData() for c, cb in self.combos.items() if cb.currentData()}
+
+    def _sync(self):
+        chosen = self._methods()
+        left = [c for c in self.personal if c not in chosen]
+        self.hint.setText(("⚠ คอลัมน์ที่น่าจะเป็นข้อมูลส่วนบุคคลแต่ยังไม่ได้ปกป้อง: " + ", ".join(left)
+                           + " — ข้อมูลเดียวกันอาจอยู่ในหลายคอลัมน์ (เช่น key ของ A และ B)") if chosen and left else "")
+        self.hint.setVisible(bool(chosen and left))
+        ms = set(chosen.values())
+        for w in (self.pw1, self.pw2, self.l1, self.l2, self.warn):
+            w.setVisible("encrypt" in ms)
+        for w in (self.secret, self.l3):
+            w.setVisible("pseudonym" in ms)
+
+    def _accept(self):
+        ms = set(self._methods().values())
+        if "encrypt" in ms:
+            if len(self.pw1.text()) < 8:
+                self._QMessageBox.warning(self, "รหัสผ่าน", "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร")
+                return
+            if self.pw1.text() != self.pw2.text():
+                self._QMessageBox.warning(self, "รหัสผ่าน", "รหัสผ่านทั้งสองช่องไม่ตรงกัน")
+                return
+        if "pseudonym" in ms and len(self.secret.text()) < 8:
+            self._QMessageBox.warning(self, "รหัสลับ", "รหัสลับต้องยาวอย่างน้อย 8 ตัวอักษร")
+            return
+        self.accept()
+
+    def result_spec(self):
+        from .protect import ProtectSpec
+        return ProtectSpec(self._methods(), self.pw1.text(), self.secret.text())

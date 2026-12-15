@@ -415,3 +415,153 @@ def test_suggest_prefers_identifying_key_over_shared_code():
     best = E.suggest_by_values(a, b)
     assert best[:2] == ("ID ผู้ป่วย", "CID")
     assert E.key_uniqueness(a["รหัสหน่วย"], "digits") == 0.5
+
+
+# ---------- v1.1: วันที่ ±วัน / ช่วงวันที่ / fuzzy / สรุปยอด / เทียบค่า / กันคู่ระเบิด
+
+def test_date_tolerance_with_other_key_picks_nearest():
+    a = S(PID=["1", "1", "2"], D=["05/01/2569", "20/01/2569", "05/01/2569"])
+    b = S(PID=["1", "1", "2"], D=["2026-01-07", "2026-01-04", "2026-01-15"], X=["far", "near", "no"])
+    st = E.MergeSettings([E.KeyPair("PID", "PID"), E.KeyPair("D", "D", "date", tolerance=3)], "left", ["X"],
+                         dup_mode="first")
+    r = E.merge(a, b, st)
+    assert r.result["X"].to_list() == ["near", None, None]   # 4 ม.ค. ห่าง 1 วัน ใกล้กว่า 7 ม.ค.
+    assert r.stats["matched_a"] == 1
+
+
+def test_date_tolerance_only_key_uses_asof():
+    a = S(D=["2026-01-01", "2026-01-10"])
+    b = S(D=["2026-01-02", "2026-02-01"], X=["x", "y"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("D", "D", "date", tolerance=2)], "left", ["X"]))
+    assert r.result["X"].to_list() == ["x", None]
+
+
+def test_date_range():
+    a = S(PID=["1", "1", "2", "3"], D=["2026-01-05", "2026-03-01", "2026-01-05", "2026-01-05"])
+    b = S(PID=["1", "1", "2"], START=["01/01/2569", "01/02/2569", "10/01/2569"], END=["31/01/2569", None, "31/01/2569"],
+          RIGHT=["UCS", "OFC", "SSS"])
+    st = E.MergeSettings([E.KeyPair("PID", "PID"), E.KeyPair("D", "START", "date_range", col_b2="END")], "left", ["RIGHT"])
+    r = E.merge(a, b, st)
+    assert r.result["RIGHT"].to_list() == ["UCS", "OFC", None, None]   # สิ้นสุดว่าง = ยังมีผล
+    with pytest.raises(E.MergeError):
+        E.merge(a, b, E.MergeSettings([E.KeyPair("D", "START", "date_range")], "left"))
+
+
+def test_fuzzy_names_with_and_without_block_key():
+    a = S(H=["1", "1"], N=["นายสมชาย ใจดี", "นางสาวสมหญิง รักไทย"])
+    b = S(H=["1", "1"], N=["สมชาย ใจดีย์", "สมหญิง รักไท"], X=["a", "b"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("H", "H"), E.KeyPair("N", "N", "fuzzy", threshold=80)], "left", ["X"],
+                                      dup_mode="first"))
+    assert r.result["X"].to_list() == ["a", "b"]
+    assert E.SCORE_COL in r.result.columns and all(80 <= v < 100 for v in r.result[E.SCORE_COL].to_list())
+    r2 = E.merge(a.select("N"), b.select("N", "X"),
+                 E.MergeSettings([E.KeyPair("N", "N", "fuzzy", threshold=80)], "left", ["X"], dup_mode="first"))
+    assert r2.result["X"].to_list() == ["a", "b"]
+    r3 = E.merge(a.select("N"), b.select("N", "X"),
+                 E.MergeSettings([E.KeyPair("N", "N", "fuzzy", threshold=99)], "left", ["X"]))
+    assert r3.stats["matched_a"] == 0
+
+
+def test_only_one_special_key():
+    a = S(D=["2026-01-01"], N=["ก"])
+    with pytest.raises(E.MergeError):
+        E.merge(a, a, E.MergeSettings([E.KeyPair("D", "D", "date", tolerance=1), E.KeyPair("N", "N", "fuzzy")]))
+
+
+def test_sum_mode():
+    a = S(PID=["1", "2", "3"])
+    b = S(PID=["1", "1", "2"], PAID=["1,000.50", "200", "50"], FUND=["UC", "OP", "UC"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("PID", "PID")], "left", ["PAID", "FUND"], dup_mode="sum",
+                                      add_count=True))
+    assert r.result["PAID"].to_list() == ["1200.5", "50", None]
+    assert r.result["FUND"].to_list() == ["UC, OP", "UC", None]
+    assert r.result[E.COUNT_COL].to_list() == [2, 1, 0]
+
+
+def test_compare_values_and_mismatch_sheet(tmp_path):
+    a = S(PID=["1", "2", "3", "4"], AMT=["1,000.00", "500", "70", "9"], HC=["04223", "10670", "10671", "1"])
+    b = S(PID=["1", "2", "3"], PAID=["1000", "450.5", "70"], HM=["4223", "10670", "99999"])
+    st = E.MergeSettings([E.KeyPair("PID", "PID")], "left", ["PAID"], compares={"PAID": "AMT", "HM": "HC"})
+    r = E.merge(a, b, st)
+    c1, c2 = "เทียบ AMT กับ PAID", "เทียบ HC กับ HM"
+    assert r.result[c1].to_list()[0] == "ตรงกัน"
+    assert r.result[c1].to_list()[1].startswith("ไม่ตรง: A=500 | B=450.5") and "ต่าง 49.5" in r.result[c1][1]
+    assert r.result[c1].to_list()[3] is None                 # ไม่พบใน B → ไม่เทียบ
+    assert r.result[c2].to_list()[:3] == ["ตรงกัน", "ตรงกัน", "ไม่ตรง: A=10671 | B=99999"]
+    assert "HM" not in r.result.columns                     # เทียบอย่างเดียว ไม่ได้เลือกดึงมา
+    assert r.mismatch.height == 2 and r.stats["mismatch_rows"] == 2
+    out = tmp_path / "c.xlsx"
+    E.write_excel(r, str(out), E.summary_rows(r, st, "a", "b"))
+    wb = openpyxl.load_workbook(out)
+    assert "ค่าไม่ตรงกัน" in wb.sheetnames
+    ws = wb["ผลลัพธ์"]
+    col = [c.value for c in ws[1]].index(c1) + 1
+    assert ws.cell(3, col).fill.fgColor.rgb.endswith("FFE0B2")
+
+
+def test_compare_before_fill_uses_original_a():
+    a = S(PID=["1"], TEL=[None])
+    b = S(PID=["1"], TEL=["081"])
+    r = E.merge(a, b, E.MergeSettings([E.KeyPair("PID", "PID")], "left", ["TEL"], targets={"TEL": "TEL"},
+                                      compares={"TEL": "TEL"}))
+    assert r.result["TEL"].to_list() == ["081"]
+    assert r.result["เทียบ TEL กับ TEL"][0].startswith("ไม่ตรง: A=(ว่าง)")
+
+
+def test_explosion_guard():
+    n = 6000
+    a = S(H=["1"] * n)
+    with pytest.raises(E.MergeError, match="ซ้ำกันมาก"):
+        E.merge(a, a, E.MergeSettings([E.KeyPair("H", "H")], "left"))
+
+
+# ---------- v1.1: หลายไฟล์ / แม่แบบ / เข้ารหัส
+
+def test_load_tables_concat(tmp_path):
+    p1, p2 = tmp_path / "ม.ค.csv", tmp_path / "ก.พ.csv"
+    p1.write_text("PID,AMT\n1,10\n", encoding="utf-8")
+    p2.write_text("PID,AMT,NOTE\n2,20,x\n", encoding="cp874")
+    df, warns = E.load_tables([str(p1), str(p2)])
+    assert df.height == 2 and df.columns == ["PID", "AMT", E.SOURCE_COL, "NOTE"]
+    assert df[E.SOURCE_COL].to_list() == ["ม.ค.csv", "ก.พ.csv"]
+    assert any("NOTE" in w for w in warns)
+
+
+def test_template_roundtrip():
+    import json
+    st = E.MergeSettings([E.KeyPair("A", "B", "date", tolerance=3)], "inner", ["X"], dup_mode="sum",
+                         targets={"X": "Y"}, compares={"Z": "W"}, add_count=True)
+    d = json.loads(json.dumps(E.settings_to_dict(st), ensure_ascii=False))
+    assert E.settings_from_dict(d) == st
+    with pytest.raises(E.MergeError):
+        E.settings_from_dict({"pairs": [{"bogus": 1}]})
+
+
+def test_protect_methods_and_decrypt(tmp_path):
+    from openthai_merge.protect import ProtectSpec, mask_value, Pseudonymizer
+    assert mask_value("1-1001-00001-01-1") == "1-1001-xxxxx-xx-1"
+    assert mask_value("นายสมชาย ใจดี") == "นาxxxxxx ใจxx"
+    assert mask_value("0812345678").startswith("08") and "x" in mask_value("0812345678")
+    ps = Pseudonymizer("secret-123")
+    assert ps("1-1001-00001-01-1") == ps("1100100001011") and ps("1") != ps("2")
+    a = S(PID=["1100100001011", "2"], NAME=["สมชาย", None], TEL=["081", "082"])
+    st = E.MergeSettings([E.KeyPair("PID", "PID")], "left", [])
+    r = E.merge(a, a.select("PID"), st)
+    spec = ProtectSpec({"PID": "encrypt", "NAME": "pseudonym", "TEL": "mask"}, password="pass-word-1", secret="s3cret-key")
+    out = tmp_path / "enc.xlsx"
+    E.write_excel(r, str(out), E.summary_rows(r, st, "a", "b", spec), protect=spec)
+    back = E.load_table(str(out), "ผลลัพธ์")
+    assert all(v.startswith("ENC1:") for v in back["PID"].to_list())
+    assert back["NAME"].to_list()[0].startswith("ID-") and back["NAME"].to_list()[1] is None
+    summ = E.load_table(str(out), "สรุป", 1)
+    assert "AES-256-GCM" in " ".join(str(v) for v in summ.row(summ.height - 1) + tuple(summ.to_series(1).to_list()))
+    dst = tmp_path / "dec.xlsx"
+    n = E.decrypt_file(str(out), str(dst), "pass-word-1")
+    assert n == 2 and E.load_table(str(dst), "ผลลัพธ์")["PID"].to_list() == ["1100100001011", "2"]
+    with pytest.raises(E.MergeError, match="รหัสผ่านไม่ถูกต้อง"):
+        E.decrypt_file(str(out), str(tmp_path / "x.xlsx"), "wrong-pass")
+    with pytest.raises(E.MergeError, match="อย่างน้อย 8"):
+        E.write_excel(r, str(tmp_path / "y.xlsx"), [], protect=ProtectSpec({"PID": "encrypt"}, password="123"))
+    csvp = tmp_path / "enc.csv"
+    E.write_csv(r.result, str(csvp), protect=spec)
+    assert "ENC1:" in csvp.read_text(encoding="utf-8-sig")

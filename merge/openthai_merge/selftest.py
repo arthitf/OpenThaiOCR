@@ -98,6 +98,23 @@ def _body(check, out):
         check(E.guess_kind(["05/01/2569", "6 ม.ค. 2569"], "x")[0] == "date"
               and E.guess_kind(["1,200.50"], "ยอดเงิน")[0] == "number"
               and E.guess_kind(["นายสมชาย", "น.ส.สมศรี"], "x")[0] == "name", "เดาชนิด key อัตโนมัติ")
+        cmpr = E.merge(pl.DataFrame({"K": ["1", "2"], "AMT": ["100", "50"]}), pl.DataFrame({"K": ["1", "2"], "PAID": ["100", "40"]}),
+                       E.MergeSettings([E.KeyPair("K", "K")], "left", [], compares={"PAID": "AMT"}))
+        check(cmpr.stats["mismatch_rows"] == 1, "เทียบค่าหลังจับคู่ (ค่าไม่ตรงกัน 1 แถว)")
+        tol = E.merge(pl.DataFrame({"K": ["1"], "D": ["05/01/2569"]}), pl.DataFrame({"K": ["1"], "D": ["2026-01-07"]}),
+                      E.MergeSettings([E.KeyPair("K", "K"), E.KeyPair("D", "D", "date", tolerance=3)], "inner"))
+        check(tol.result.height == 1, "จับคู่วันที่ ±3 วัน")
+        fz = E.merge(pl.DataFrame({"N": ["นายสมชาย ใจดี"]}), pl.DataFrame({"N": ["สมชาย ใจดีย์"]}),
+                     E.MergeSettings([E.KeyPair("N", "N", "fuzzy", threshold=80)], "inner"))
+        check(fz.result.height == 1, "จับคู่ชื่อใกล้เคียง (fuzzy)")
+        from .protect import ProtectSpec
+        encp = os.path.join(d, "เข้ารหัส.xlsx")
+        spec = ProtectSpec({"PID": "encrypt", "สิทธิ": "mask"}, password="selftest-pw")
+        E.write_excel(r, encp, E.summary_rows(r, st, a, b, spec), protect=spec)
+        check(E.load_table(encp, "ผลลัพธ์")["PID"].to_list()[0].startswith("ENC1:"), "เข้ารหัสคอลัมน์ (AES-256)")
+        decp = os.path.join(d, "ถอดรหัส.xlsx")
+        check(E.decrypt_file(encp, decp, "selftest-pw") >= 3
+              and E.load_table(decp, "ผลลัพธ์")["PID"].to_list()[0] == "1-1111-11111-11-1", "ถอดรหัสไฟล์ด้วยรหัสผ่าน")
         outc = os.path.join(d, "ผล.csv")
         E.write_csv(r.result, outc)
         check(open(outc, "rb").read(3) == b"\xef\xbb\xbf", "CSV มี BOM (Excel เปิดภาษาไทยได้)")
@@ -142,6 +159,22 @@ def _body(check, out):
         check(wait(lambda: os.path.exists(gout) and not w._is_busy()), "หน้าจอ: บันทึก Excel")
         w.save_to(a, "xlsx")  # ต้องไม่ยอมบันทึกทับต้นฉบับ (ข้อความเตือนถูกปิดใน self-test)
         check(E.load_table(a, "ข้อมูล", 2).height == 3, "หน้าจอ: กันบันทึกทับไฟล์ต้นฉบับ")
+        tpl = os.path.join(d, "แม่แบบ.otm.json")
+        w.save_template_to(tpl)
+        w.set_how("inner")
+        w.dup.setCurrentIndex(w.dup.findData("all"))
+        w.open_template(tpl)
+        check(wait(lambda: w._pending_template is None and not w._is_busy())
+              and w.current_how() == "left" and w.dup.currentData() == "first", "หน้าจอ: บันทึกและเปิดแม่แบบ")
+        w.pa.header.setValue(1)   # แม่แบบมีแถวหัวตาราง = 2 → ต้องอ่านไฟล์ใหม่แล้วค่อยใช้แม่แบบ
+        check(wait(lambda: w.pa.df is not None and "PID" not in w.pa.df.columns and not w._is_busy()), "หน้าจอ: เปลี่ยนแถวหัวตารางกลับ")
+        w.set_how("inner")
+        w.open_template(tpl)
+        check(wait(lambda: w._pending_template is None and not w._is_busy())
+              and w.pa.header.value() == 2 and w.current_how() == "left"
+              and w.current_pairs()[0].col_a == "PID", "หน้าจอ: แม่แบบที่ต้องอ่านไฟล์ใหม่ก่อน")
+        w.pb.open_paths([b, b])
+        check(wait(lambda: w.pb.df is not None and w.pb.df.height == 6 and not w._is_busy()), "หน้าจอ: เปิดหลายไฟล์ต่อกัน")
         for how in ("inner", "full", "anti_a", "anti_b", "left"):
             w.set_how(how)
             app.processEvents()
