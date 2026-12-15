@@ -104,3 +104,45 @@ del /q "dist\OpenThaiOCR\_internal\cv2\opencv_videoio_ffmpeg*.dll" >nul 2>&1
 rem ---- size: OpenVINO runs on CPU only -> drop NPU/GPU plugins and TF/PyTorch/Paddle/JAX/GGUF frontends,
 rem      plus PyMuPDF layout models (unused). Search the whole folder (PyInstaller may place copies elsewhere).
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\trim_win.ps1 "dist\OpenThaiOCR"
+
+echo.
+echo ---- ไฟล์ที่ใหญ่ที่สุด 12 อันดับ ----
+powershell -NoProfile -Command "Get-ChildItem 'dist\OpenThaiOCR' -Recurse -File | Sort-Object Length -Descending | Select-Object -First 12 @{n='MB';e={[math]::Round($_.Length/1MB,1)}},Name | Format-Table -AutoSize"
+powershell -NoProfile -Command "$s=(Get-ChildItem 'dist\OpenThaiOCR' -Recurse -File | Measure-Object Length -Sum).Sum/1MB; 'Folder size: {0:N0} MB' -f $s"
+
+echo.
+echo ---- สร้างไฟล์ zip สำหรับแจก ----
+powershell -NoProfile -Command "Compress-Archive -Path 'dist\OpenThaiOCR' -DestinationPath 'dist\OpenThaiOCR_win.zip' -Force; 'Zip size: {0:N0} MB' -f ((Get-Item 'dist\OpenThaiOCR_win.zip').Length/1MB)"
+
+echo.
+echo ---- สร้างตัวติดตั้ง (Setup.exe) ----
+set "ISCC="
+if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+if not defined ISCC if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
+if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not defined ISCC (
+  echo   ไม่พบ Inno Setup ในเครื่อง  ข้ามขั้นตอนนี้
+  echo   ถ้าต้องการไฟล์ติดตั้ง: ติดตั้ง Inno Setup 6 จาก https://jrsoftware.org/isdl.php แล้วรัน build.bat ใหม่
+  goto :done
+)
+"%ISCC%" /Q setup.iss || goto :fail
+echo   ได้ตัวติดตั้งแล้ว: dist\OpenThaiOCR_Setup_v*.exe
+
+:done
+echo.
+echo ==========================================================
+echo   เสร็จแล้ว!  โปรแกรมอยู่ที่  dist\OpenThaiOCR\OpenThaiOCR.exe
+echo   ไฟล์ zip สำหรับแจก:        dist\OpenThaiOCR_win.zip
+if defined ISCC echo   ตัวติดตั้งสำหรับแจก:       dist\OpenThaiOCR_Setup_v*.exe
+echo ==========================================================
+if defined CI exit /b 0
+explorer "dist"
+pause
+exit /b 0
+
+:fail
+echo.
+echo *** สร้างไม่สำเร็จ ดูข้อความผิดพลาดด้านบน ***
+if defined CI exit /b 1
+pause
+exit /b 1

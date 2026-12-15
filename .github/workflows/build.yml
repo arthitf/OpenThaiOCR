@@ -28,11 +28,13 @@ jobs:
           name: OpenThaiOCR_Setup_win
           path: dist/OpenThaiOCR_Setup_*.exe
           compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: OpenThaiOCR_win
           path: dist/OpenThaiOCR_win.zip
           compression-level: 0
+          if-no-files-found: error
       - name: Self-test OCR Thai + German/Dutch (packaged exe)
         shell: pwsh
         run: |
@@ -56,6 +58,7 @@ jobs:
           name: OpenThaiOCR_mac_dmg
           path: dist/OpenThaiOCR_mac.dmg
           compression-level: 0
+          if-no-files-found: error
       - name: Self-test OCR Thai + German/Dutch (packaged app)
         run: |
           OPENTHAIOCR_EXPECT_BACKEND=openvino OPENTHAIOCR_SELFTEST="$PWD/selftest.txt" dist/OpenThaiOCR.app/Contents/MacOS/OpenThaiOCR || true
@@ -80,6 +83,7 @@ jobs:
           name: OpenThaiOCR_linux_x64
           path: dist/OpenThaiOCR_linux_x64.tar.gz
           compression-level: 0
+          if-no-files-found: error
       - name: Self-test OCR Thai + German/Dutch (packaged app)
         run: |
           OPENTHAIOCR_EXPECT_BACKEND=openvino OPENTHAIOCR_SELFTEST="$PWD/selftest.txt" dist/OpenThaiOCR/OpenThaiOCR || true
