@@ -113,6 +113,11 @@ rm -f "$OVD"/libs/libopenvino_intel_npu_* "$OVD"/libs/libopenvino_intel_gpu_plug
       "$OVD"/libs/libopenvino_pytorch_frontend* "$OVD"/libs/libopenvino_paddle_frontend* \
       "$OVD"/libs/libopenvino_jax_frontend* "$OVD"/libs/libopenvino_gguf_frontend*
 rm -rf "$OVD"/frontend/pytorch "$OVD"/frontend/tensorflow "$OVD"/frontend/paddle "$OVD"/frontend/jax
+find dist/OpenThaiOCR \( -name 'libopenvino_intel_npu_*' -o -name 'libopenvino_intel_gpu_plugin*' \
+     -o -name 'libopenvino_*tensorflow*frontend*' -o -name 'libopenvino_pytorch_frontend*' \
+     -o -name 'libopenvino_paddle_frontend*' -o -name 'libopenvino_jax_frontend*' -o -name 'libopenvino_gguf_frontend*' \) \
+     -print -delete
+rm -rf dist/OpenThaiOCR/_internal/pymupdf/layout  # โมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF ที่โปรแกรมไม่ใช้
 rm -f dist/OpenThaiOCR/_internal/cv2/opencv_videoio_ffmpeg* 2>/dev/null || true
 
 cat > dist/OpenThaiOCR/uninstall.sh <<'UNINSTALL'

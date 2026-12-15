@@ -53,6 +53,8 @@ rm -f "$OVLIBS"/libopenvino_intel_npu_* "$OVLIBS"/libopenvino_intel_gpu_plugin* 
       "$OVLIBS"/libopenvino_pytorch_frontend* "$OVLIBS"/libopenvino_paddle_frontend* \
       "$OVLIBS"/libopenvino_jax_frontend* "$OVLIBS"/libopenvino_gguf_frontend*
 rm -rf "$OVLIBS"/../frontend/pytorch "$OVLIBS"/../frontend/tensorflow "$OVLIBS"/../frontend/paddle "$OVLIBS"/../frontend/jax
+# โมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF (pymupdf/layout ~50 MB) โปรแกรมไม่ใช้
+rm -rf "$("$VPY" -c "import pymupdf, pathlib; print(pathlib.Path(pymupdf.__file__).parent / 'layout')")"
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \
