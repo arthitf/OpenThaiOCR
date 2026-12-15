@@ -106,6 +106,15 @@ fc-list :lang=th 2>/dev/null | grep -q . || \
   echo "หมายเหตุ: ไม่พบฟอนต์ไทยในเครื่อง แนะนำ sudo apt install fonts-thai-tlwg"
 INSTALL
 
+# ---- ลดขนาด: OpenVINO ใช้แค่ CPU -> ตัดไดรเวอร์ NPU/GPU และตัวแปลงโมเดล TensorFlow/PyTorch/Paddle/JAX/GGUF (~175 MB)
+OVD="dist/OpenThaiOCR/_internal/openvino"
+rm -f "$OVD"/libs/libopenvino_intel_npu_* "$OVD"/libs/libopenvino_intel_gpu_plugin* "$OVD"/libs/cache.json \
+      "$OVD"/libs/libopenvino_tensorflow_frontend* "$OVD"/libs/libopenvino_tensorflow_lite_frontend* \
+      "$OVD"/libs/libopenvino_pytorch_frontend* "$OVD"/libs/libopenvino_paddle_frontend* \
+      "$OVD"/libs/libopenvino_jax_frontend* "$OVD"/libs/libopenvino_gguf_frontend*
+rm -rf "$OVD"/frontend/pytorch "$OVD"/frontend/tensorflow "$OVD"/frontend/paddle "$OVD"/frontend/jax
+rm -f dist/OpenThaiOCR/_internal/cv2/opencv_videoio_ffmpeg* 2>/dev/null || true
+
 cat > dist/OpenThaiOCR/uninstall.sh <<'UNINSTALL'
 #!/bin/bash
 rm -rf "$HOME/.local/share/OpenThaiOCR" "$HOME/.local/bin/openthaiocr" "$HOME/.local/share/applications/openthaiocr.desktop"

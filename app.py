@@ -23,7 +23,7 @@ def main():
     import ocr_core
 
     APP = "OpenThai OCR"
-    VERSION = "1.8.1"
+    VERSION = "1.8.2"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
@@ -753,6 +753,10 @@ def selftest(out_path: str) -> int:
         ok &= all(files.values())
         report.append(f"{'OK ' if all(files.values()) else 'MISS'} model files {files}")
         report.append(f"INFO backend={ocr_core.OCR_BACKEND_USED}")
+        want_be = os.environ.get("OPENTHAIOCR_EXPECT_BACKEND", "")
+        if want_be and ocr_core.OCR_BACKEND_USED != want_be:  # build ตัดไฟล์ OpenVINO ออก ต้องยังใช้งานได้จริง
+            ok = False
+            report.append(f"MISS backend {ocr_core.OCR_BACKEND_USED} (ต้องเป็น {want_be})")
         # ตารางในภาพเอียง 1.5 องศา (เหมือนภาพถ่าย) ต้องได้ตารางเดียว 4 แถว
         import thai_tables
         cells = [["รายการ", "จำนวน", "บาท"], ["ตรวจรักษา", "2", "500.00"],

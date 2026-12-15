@@ -47,6 +47,12 @@ OVLIBS=$("$VPY" -c "import openvino, pathlib; print(pathlib.Path(openvino.__file
 for f in "$OVLIBS"/*.dylib "$OVLIBS"/*.so; do otool -L "$f" | grep -E "tbbmalloc|tbbbind|hwloc" | sed "s|^|  $(basename "$f") -> |" || true; done
 # libtbbmalloc แพ็กไม่ผ่านเช่นกัน TBB จะใช้ malloc ของระบบแทนเมื่อไม่มีไฟล์นี้
 rm -f "$OVLIBS"/libtbbbind*.dylib "$OVLIBS"/libhwloc*.dylib "$OVLIBS"/libtbbmalloc.2.dylib "$OVLIBS"/libtbbmalloc_proxy*.dylib
+# ลดขนาด: ใช้แค่ CPU -> ตัดไดรเวอร์ GPU/NPU และตัวแปลงโมเดล TensorFlow/PyTorch/Paddle/JAX/GGUF
+rm -f "$OVLIBS"/libopenvino_intel_npu_* "$OVLIBS"/libopenvino_intel_gpu_plugin* "$OVLIBS"/cache.json \
+      "$OVLIBS"/libopenvino_tensorflow_frontend* "$OVLIBS"/libopenvino_tensorflow_lite_frontend* \
+      "$OVLIBS"/libopenvino_pytorch_frontend* "$OVLIBS"/libopenvino_paddle_frontend* \
+      "$OVLIBS"/libopenvino_jax_frontend* "$OVLIBS"/libopenvino_gguf_frontend*
+rm -rf "$OVLIBS"/../frontend/pytorch "$OVLIBS"/../frontend/tensorflow "$OVLIBS"/../frontend/paddle "$OVLIBS"/../frontend/jax
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
   --name OpenThaiOCR \
   --osx-bundle-identifier com.arthitf.openthaiocr \

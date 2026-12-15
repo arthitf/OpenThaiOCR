@@ -101,6 +101,10 @@ copy /y "README_TH.txt" "dist\OpenThaiOCR\" >nul 2>&1
 
 rem ---- ลดขนาด: ตัดส่วนอ่านวิดีโอของ OpenCV ที่โปรแกรมนี้ไม่ใช้
 del /q "dist\OpenThaiOCR\_internal\cv2\opencv_videoio_ffmpeg*.dll" >nul 2>&1
+rem ---- ลดขนาด: OpenVINO ใช้แค่ CPU -> ตัดไดรเวอร์ NPU/GPU และตัวแปลงโมเดล TensorFlow/PyTorch/Paddle/JAX/GGUF ออก (~175 MB)
+set "OVL=dist\OpenThaiOCR\_internal\openvino\libs"
+for %%f in (openvino_intel_npu_*.dll openvino_intel_gpu_plugin.dll cache.json openvino.lib openvino_tensorflow_frontend.dll openvino_tensorflow_lite_frontend.dll openvino_pytorch_frontend.dll openvino_paddle_frontend.dll openvino_jax_frontend.dll openvino_gguf_frontend.dll) do del /q "%OVL%\%%f" >nul 2>&1
+for %%d in (pytorch tensorflow paddle jax) do rmdir /s /q "dist\OpenThaiOCR\_internal\openvino\frontend\%%d" >nul 2>&1
 
 echo.
 echo ---- ไฟล์ที่ใหญ่ที่สุด 12 อันดับ ----
