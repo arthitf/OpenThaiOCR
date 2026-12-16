@@ -14,7 +14,9 @@
 
 ## ดาวน์โหลด
 
-ไฟล์ติดตั้งทุกโปรแกรมอยู่ที่หน้า **[Releases](https://github.com/arthitf/arunlab/releases)** เลือกไฟล์ตามระบบของเครื่อง:
+**หน้าเว็บ: https://arthitf.github.io/arunlab/** — ปุ่มดาวน์โหลดรุ่นล่าสุดของทั้ง 3 โปรแกรม
+
+หรือโหลดไฟล์เองที่หน้า **[Releases](https://github.com/arthitf/arunlab/releases)** เลือกไฟล์ตามระบบของเครื่อง:
 `_Setup_v….exe` = Windows ตัวติดตั้ง (แนะนำ) · `_win.zip` = Windows ไม่ต้องติดตั้ง · `_mac.dmg` = Mac ชิป M · `_linux_x64.tar.gz` = Linux
 
 ผู้ดูแล: push tag `merge-v<รุ่น>` / `ocr-v<รุ่น>` / `transcribe-v<รุ่น>` แล้ว Actions จะ build ครบ 3 ระบบและออก Release ให้เอง

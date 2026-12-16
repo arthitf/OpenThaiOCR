@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arunlab — โปรแกรมภาษาไทย ทำงานออฟไลน์</title>
+<meta name="description" content="จับคู่ข้อมูล Excel/CSV · OCR เอกสารไทย · ถอดเสียงภาษาไทย ทำงานออฟไลน์ ข้อมูลไม่ออกจากเครื่อง">
+<meta property="og:title" content="Arunlab — โปรแกรมภาษาไทย ทำงานออฟไลน์">
+<meta property="og:description" content="จับคู่ข้อมูล Excel/CSV · OCR เอกสารไทย · ถอดเสียงภาษาไทย ข้อมูลไม่ออกจากเครื่อง">
+<meta property="og:image" content="https://arthitf.github.io/arunlab/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b3b3a;--mute:#5b7472;--teal:#0f766e;--bg:#f6fbfa;--line:#d7e9e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Prompt","Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:24px 18px 48px}
+img.cover{width:100%;height:auto;border-radius:14px;display:block}
+h1{font-size:28px;margin:22px 0 4px}
+p.lead{color:var(--mute);margin:0 0 22px}
+.app{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+.app h2{font-size:19px;margin:0}
+.app p{margin:2px 0 12px;color:var(--mute);font-size:14.5px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns a{text-decoration:none;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:#fff}
+.btns a.main{background:var(--teal);border-color:var(--teal);color:#fff}
+.btns a:hover{border-color:var(--teal)}
+.ver{font-size:13px;color:var(--mute);font-weight:400;margin-left:6px}
+.note{font-size:13.5px;color:var(--mute);margin-top:18px}
+footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
+a{color:var(--teal)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<img class="cover" src="banner.png" alt="Arunlab จับคู่ข้อมูล">
+<h1>Arunlab</h1>
+<p class="lead">โปรแกรมภาษาไทยสำหรับงานเอกสารและข้อมูล ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
+
+<div class="app" data-pre="merge-v" data-stem="ArunlabMerge">
+  <h2>Arunlab จับคู่ข้อมูล<span class="ver"></span></h2>
+  <p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p>
+  <div class="btns"></div>
+  <p style="margin:10px 0 0"><a href="https://github.com/arthitf/arunlab/blob/main/merge/docs/MANUAL_TH.md">อ่านคู่มือการใช้งาน →</a></p>
+</div>
+<div class="app" data-pre="ocr-v" data-stem="ArunlabOCR">
+  <h2>Arunlab OCR<span class="ver"></span></h2>
+  <p>แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel พร้อมเครื่องมือ PDF</p>
+  <div class="btns"></div>
+</div>
+<div class="app" data-pre="transcribe-v" data-stem="ArunlabTranscribe">
+  <h2>Arunlab ถอดเสียง<span class="ver"></span></h2>
+  <p>ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / srt / vtt</p>
+  <div class="btns"></div>
+</div>
+
+<p class="note">Windows อาจขึ้นหน้าจอ "Windows protected your PC" ให้กด More info แล้ว Run anyway · Mac ครั้งแรกให้คลิกขวาที่โปรแกรมแล้วเลือก Open · รุ่นเก่าทั้งหมดอยู่ที่ <a href="https://github.com/arthitf/arunlab/releases">Releases</a></p>
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a><br>
+โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
+</div>
+<script>
+const REL = "https://github.com/arthitf/arunlab/releases";
+const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
+               ["_mac\\.dmg$", "Mac", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
+const cards = document.querySelectorAll(".app");
+cards.forEach(c => c.querySelector(".btns").innerHTML = `<a class="main" href="${REL}">ดาวน์โหลด</a>`);
+fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
+  cards.forEach(c => {
+    const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(c.dataset.pre));
+    if (!r) return;
+    c.querySelector(".ver").textContent = "รุ่น " + r.tag_name.slice(c.dataset.pre.length);
+    const html = KINDS.map(([pat, label, main]) => {
+      const a = r.assets.find(x => new RegExp("^" + c.dataset.stem + pat).test(x.name));
+      return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
+    }).join("");
+    if (html) c.querySelector(".btns").innerHTML = html;
+  });
+}).catch(() => {});
+</script>
+</body>
+</html>
