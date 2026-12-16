@@ -25,7 +25,7 @@ Arunlab จับคู่ข้อมูล ใช้จับคู่แล�
 
 ## 2. การติดตั้ง
 
-ดาวน์โหลดไฟล์ติดตั้งได้จากหน้า Actions ของ repo OpenThaiOCR (Build Arunlab Merge > Artifacts) ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม
+ดาวน์โหลดไฟล์ติดตั้งได้จากหน้า Actions ของ repo arunlab (Build Arunlab Merge > Artifacts) ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม
 
 | ระบบ | ไฟล์ | วิธีติดตั้ง | ต้องการขั้นต่ำ |
 | --- | --- | --- | --- |
@@ -301,7 +301,7 @@ ARUNLAB_MERGE_SELFTEST=/tmp/st ./ArunlabMerge
 
 ### การ build รุ่นใหม่
 
-- โค้ดอยู่ในโฟลเดอร์ merge/ ของ repo arthitf/OpenThaiOCR
+- โค้ดอยู่ในโฟลเดอร์ merge/ ของ repo arthitf/arunlab
 - แก้เลขรุ่นที่เดียวคือ merge/arunlab\_merge/**init**.py แล้ว build.py จะส่งต่อให้ไฟล์ exe ตัวติดตั้ง และ Mac เอง
 - สั่ง build ที่แท็บ Actions > Build Arunlab Merge > Run workflow ได้ผล 4 งาน: unit test, Windows, Mac ชิป M, Linux ทุกงานรัน self-test กับโปรแกรมที่ build แล้วก่อนอัปโหลดไฟล์
 - ค่าที่ผู้ใช้ตั้งไว้เก็บใน QSettings (Windows registry หรือโฟลเดอร์ผู้ใช้) ติดตั้งทับแล้วค่าไม่หาย
@@ -316,4 +316,4 @@ ARUNLAB_MERGE_SELFTEST=/tmp/st ./ArunlabMerge
 
 - พัฒนาโดย arthit.f (Arthit Fischer)
 - ใช้ Polars (MIT), fastexcel/calamine (MIT), XlsxWriter (BSD-2) และ Qt for Python / PySide6 (LGPL-3.0)
-- แจ้งปัญหาหรือเสนอฟีเจอร์ที่ GitHub Issues ของ [arthitf/OpenThaiOCR](https://github.com/arthitf/OpenThaiOCR/issues) แนบไฟล์ selftest.txt และข้อความแจ้งเตือน (ปุ่ม Show Details) ห้ามแนบไฟล์ที่มีข้อมูลส่วนบุคคล
+- แจ้งปัญหาหรือเสนอฟีเจอร์ที่ GitHub Issues ของ [arthitf/arunlab](https://github.com/arthitf/arunlab/issues) แนบไฟล์ selftest.txt และข้อความแจ้งเตือน (ปุ่ม Show Details) ห้ามแนบไฟล์ที่มีข้อมูลส่วนบุคคล
