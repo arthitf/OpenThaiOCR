@@ -1,4 +1,5 @@
-"""สร้างหน้าเว็บ https://arthitf.github.io/arunlab/ (docs/index.html) จากคู่มือ merge/docs/MANUAL_TH.md
+"""สร้างหน้าคู่มือ https://arthitf.github.io/arunlab/merge/ (docs/merge/index.html) จากคู่มือ merge/docs/MANUAL_TH.md
+หน้าแรก docs/index.html (รวม 3 โปรแกรม) เป็นไฟล์เขียนเอง สคริปต์นี้ไม่แตะ
 
 วิธีใช้:  pip install markdown  แล้ว  python tools/build_site.py
 แก้คู่มือที่ MANUAL_TH.md ที่เดียว แล้วรันสคริปต์นี้ใหม่ หน้าเว็บจะตรงกับคู่มือเสมอ
@@ -88,7 +89,7 @@ def main():
         m = re.match(r"## (\d+)\.\s*(.+)", head)
         num, name = (int(m[1]), m[2].strip()) if m else (None, head[3:].strip())
         sid = f"s{num}" if num else re.sub(r"\W+", "-", name)
-        inner = conv.reset().convert(rest).replace('src="images/', 'src="img/').replace("<img ", '<img loading="lazy" ')
+        inner = conv.reset().convert(rest).replace('src="images/', 'src="../img/').replace("<img ", '<img loading="lazy" ')
         h2 = f"<h2><b>{num}</b>{html.escape(name)}</h2>" if num else f"<h2>{html.escape(name)}</h2>"
         sections.append(f'<section id="{sid}">{h2}{inner}</section>')
         toc.append(f'<a href="#{sid}">{f"<b>{num}</b>" if num else ""}{html.escape(name)}</a>')
@@ -103,15 +104,16 @@ def main():
 <meta property="og:title" content="Arunlab จับคู่ข้อมูล — ใช้แทน VLOOKUP ทำงานออฟไลน์">
 <meta property="og:description" content="จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ข้อมูลไม่ออกจากเครื่อง">
 <meta property="og:image" content="https://arthitf.github.io/arunlab/img/banner.png">
-<meta property="og:url" content="https://arthitf.github.io/arunlab/">
+<meta property="og:url" content="https://arthitf.github.io/arunlab/merge/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="icon" type="image/png" href="../img/icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
 <style>{CSS}</style>
 </head>
 <body>
 <div class="wrap">
-<img class="cover" src="img/banner.png" alt="Arunlab จับคู่ข้อมูล">
+<p class="small" style="margin:0 0 10px"><a href="../">← หน้าแรก Arunlab</a></p>
+<img class="cover" src="../img/banner.png" alt="Arunlab จับคู่ข้อมูล">
 <h1>Arunlab จับคู่ข้อมูล<span class="ver" id="ver"></span></h1>
 <p class="lead">จับคู่และรวมข้อมูลจากไฟล์ Excel หรือ CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP · ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
 
@@ -130,9 +132,9 @@ def main():
 <h2 id="more">โปรแกรมอื่นจาก Arunlab</h2>
 <div class="more">
   <div class="card"><h3>Arunlab OCR</h3><p>แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel พร้อมเครื่องมือ PDF ทำงานออฟไลน์</p>
-    <div class="btns"><a href="https://github.com/{REPO}/blob/main/README_TH.txt">อ่านรายละเอียด</a></div></div>
+    <div class="btns"><a href="../">ดาวน์โหลด / รายละเอียด</a></div></div>
   <div class="card"><h3>Arunlab ถอดเสียง</h3><p>ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / srt / vtt ไม่ต้องต่อเน็ต</p>
-    <div class="btns"><a href="https://github.com/{REPO}/blob/main/transcribe/README_TH.txt">อ่านรายละเอียด</a></div></div>
+    <div class="btns"><a href="../">ดาวน์โหลด / รายละเอียด</a></div></div>
 </div>
 
 <footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/{REPO}">GitHub</a> · <a href="https://github.com/{REPO}/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="https://github.com/{REPO}/issues">แจ้งปัญหา</a><br>
@@ -150,8 +152,9 @@ def main():
     for old in ("banner.png", "icon.png"):          # ไฟล์ของหน้าแบบเดิม ย้ายไปไว้ใน img/
         (OUT / old).unlink(missing_ok=True)
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    (OUT / "index.html").write_text(page, encoding="utf-8")
-    print("docs/index.html", len(page), "bytes,", len(sections), "sections")
+    (OUT / "merge").mkdir(exist_ok=True)
+    (OUT / "merge" / "index.html").write_text(page, encoding="utf-8")
+    print("docs/merge/index.html", len(page), "bytes,", len(sections), "sections")
 
 
 if __name__ == "__main__":
