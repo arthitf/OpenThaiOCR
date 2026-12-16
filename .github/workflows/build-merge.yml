@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, arunlab-rename]
+    tags: ["merge-v*"]
     paths:
       - "merge/**"
       - ".github/workflows/build-merge.yml"
@@ -162,3 +163,29 @@ jobs:
           name: ArunlabMerge_linux_x64
           path: merge/dist/ArunlabMerge_linux_x64.tar.gz
           compression-level: 0
+
+  release:
+    # ออก Release อัตโนมัติเมื่อ push tag merge-v<เลขรุ่น> เช่น merge-v1.2.0
+    # ลิงก์ดาวน์โหลดในหน้าเว็บ (docs/index.html) อ่านจาก Release ล่าสุดของแต่ละโปรแกรม
+    if: startsWith(github.ref, 'refs/tags/merge-v')
+    needs: [tests, windows, mac-apple-silicon, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          V="${GITHUB_REF_NAME#merge-v}"
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "Arunlab จับคู่ข้อมูล $V" \
+            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://arthitf.github.io/arunlab/"

@@ -12,9 +12,11 @@
 
 <p align="center"><img src="merge/docs/images/steps.png" alt="ใช้งาน Arunlab จับคู่ข้อมูล 5 ขั้นตอน" width="100%"></p>
 
-## ดาวน์โหลด
+## ดาวน์โหลดและคู่มือ
 
-เข้าแท็บ **Actions** เลือก Build Arunlab Merge / Build Arunlab OCR / Build Arunlab Transcribe เปิดรอบล่าสุดที่ขึ้นเครื่องหมายถูก แล้วโหลดไฟล์จากหัวข้อ **Artifacts** (ต้องล็อกอิน GitHub)
+**https://arthitf.github.io/arunlab/** — ปุ่มดาวน์โหลดรุ่นล่าสุดของทั้ง 3 โปรแกรม และคู่มือการใช้งาน (หรือดูไฟล์ทุกรุ่นที่ [Releases](https://github.com/arthitf/arunlab/releases))
+
+ผู้ดูแล: ออกรุ่นใหม่ด้วยการ push tag `merge-v<รุ่น>` / `ocr-v<รุ่น>` / `transcribe-v<รุ่น>` แล้ว Actions จะ build ครบ 3 ระบบและออก Release ให้เอง · แก้คู่มือที่ `merge/docs/MANUAL_TH.md` แล้วรัน `python tools/build_site.py` เพื่ออัปเดตหน้าเว็บ `docs/`
 
 ## โมเดลและเครดิต
 
