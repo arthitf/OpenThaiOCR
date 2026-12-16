@@ -12,11 +12,12 @@
 
 <p align="center"><img src="merge/docs/images/steps.png" alt="ใช้งาน Arunlab จับคู่ข้อมูล 5 ขั้นตอน" width="100%"></p>
 
-## ดาวน์โหลดและคู่มือ
+## ดาวน์โหลด
 
-**https://arthitf.github.io/arunlab/** — ปุ่มดาวน์โหลดรุ่นล่าสุดของทั้ง 3 โปรแกรม และคู่มือการใช้งาน (หรือดูไฟล์ทุกรุ่นที่ [Releases](https://github.com/arthitf/arunlab/releases))
+ไฟล์ติดตั้งทุกโปรแกรมอยู่ที่หน้า **[Releases](https://github.com/arthitf/arunlab/releases)** เลือกไฟล์ตามระบบของเครื่อง:
+`_Setup_v….exe` = Windows ตัวติดตั้ง (แนะนำ) · `_win.zip` = Windows ไม่ต้องติดตั้ง · `_mac.dmg` = Mac ชิป M · `_linux_x64.tar.gz` = Linux
 
-ผู้ดูแล: ออกรุ่นใหม่ด้วยการ push tag `merge-v<รุ่น>` / `ocr-v<รุ่น>` / `transcribe-v<รุ่น>` แล้ว Actions จะ build ครบ 3 ระบบและออก Release ให้เอง · แก้คู่มือที่ `merge/docs/MANUAL_TH.md` แล้วรัน `python tools/build_site.py` เพื่ออัปเดตหน้าเว็บ `docs/`
+ผู้ดูแล: push tag `merge-v<รุ่น>` / `ocr-v<รุ่น>` / `transcribe-v<รุ่น>` แล้ว Actions จะ build ครบ 3 ระบบและออก Release ให้เอง
 
 ## โมเดลและเครดิต
 

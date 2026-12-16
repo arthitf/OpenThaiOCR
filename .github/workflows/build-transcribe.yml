@@ -131,4 +131,4 @@ jobs:
           V="${GITHUB_REF_NAME#transcribe-v}"
           gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
             --title "Arunlab ถอดเสียง $V" \
-            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://arthitf.github.io/arunlab/"
+            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"
