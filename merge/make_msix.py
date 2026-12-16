@@ -1,6 +1,6 @@
 """ทำแพ็กเกจ MSIX สำหรับส่ง Microsoft Store (รันบน Windows หลัง build.py)
 
-ไฟล์ที่ได้: dist/OpenThaiMerge_<รุ่น>.0_x64.msix (ยังไม่ลงลายเซ็น — Store จะลงลายเซ็นให้หลังผ่านการตรวจ)
+ไฟล์ที่ได้: dist/ArunlabMerge_<รุ่น>.0_x64.msix (ยังไม่ลงลายเซ็น — Store จะลงลายเซ็นให้หลังผ่านการตรวจ)
 ค่า Identity ต้องตรงกับหน้า Product identity ใน Partner Center ทุกตัวอักษร
 """
 import os
@@ -12,14 +12,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DIST = HERE / "dist"
-SRC = DIST / "OpenThaiMerge"
+SRC = DIST / "ArunlabMerge"
 STAGE = DIST / "msix_stage"
 
-# จาก Partner Center › OpenThai Merge › Product management › Product identity
+# จาก Partner Center › Arunlab Merge › Product management › Product identity
 IDENTITY_NAME = "arthit.f.OpenThaiMerge"
 PUBLISHER = "CN=CA435B1F-1987-4413-8F57-38C5118F8BB5"
 PUBLISHER_DISPLAY = "arthit.f"
-DISPLAY_NAME = "OpenThai Merge"          # ต้องตรงกับชื่อที่จองไว้
+DISPLAY_NAME = "Arunlab Merge"          # ต้องตรงกับชื่อที่จองไว้
 DESCRIPTION = "จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ทำงานออฟไลน์ ข้อมูลไม่ออกจากเครื่อง"
 
 ASSETS = {  # ชื่อไฟล์: (กว้าง, สูง)
@@ -32,7 +32,7 @@ ASSETS = {  # ชื่อไฟล์: (กว้าง, สูง)
 
 
 def version() -> str:
-    txt = (HERE / "openthai_merge" / "__init__.py").read_text(encoding="utf-8")
+    txt = (HERE / "arunlab_merge" / "__init__.py").read_text(encoding="utf-8")
     v = re.search(r'__version__\s*=\s*"([\d.]+)"', txt)[1]
     parts = (v.split(".") + ["0", "0", "0"])[:3]
     return ".".join(parts) + ".0"   # Store ต้องการเลขตัวที่ 4 = 0
@@ -60,16 +60,16 @@ def manifest(ver: str) -> str:
     <Resource Language="en-US" />
   </Resources>
   <Applications>
-    <Application Id="OpenThaiMerge" Executable="OpenThaiMerge.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="ArunlabMerge" Executable="ArunlabMerge.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="{DISPLAY_NAME}" Description="{DESCRIPTION}" BackgroundColor="transparent"
                           Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <uap3:Extension Category="windows.appExecutionAlias" Executable="OpenThaiMerge.exe"
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="ArunlabMerge.exe"
                         EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
-            <desktop:ExecutionAlias Alias="openthaimerge.exe" />
+            <desktop:ExecutionAlias Alias="arunlabmerge.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
       </Extensions>
@@ -117,8 +117,8 @@ def sdk_tool(name: str) -> str:
 
 
 def main() -> int:
-    if not (SRC / "OpenThaiMerge.exe").exists():
-        raise SystemExit("ยังไม่มี dist/OpenThaiMerge/OpenThaiMerge.exe — รัน build.py ก่อน")
+    if not (SRC / "ArunlabMerge.exe").exists():
+        raise SystemExit("ยังไม่มี dist/ArunlabMerge/ArunlabMerge.exe — รัน build.py ก่อน")
     ver = version()
     if STAGE.exists():
         shutil.rmtree(STAGE)
@@ -131,7 +131,7 @@ def main() -> int:
     subprocess.run([makepri, "createconfig", "/cf", str(cfg), "/dq", "th-TH_en-US", "/pv", "10.0.0", "/o"], check=True)
     subprocess.run([makepri, "new", "/pr", str(STAGE), "/cf", str(cfg), "/mn", str(STAGE / "AppxManifest.xml"),
                     "/of", str(STAGE / "resources.pri"), "/o"], check=True)
-    out = DIST / f"OpenThaiMerge_{ver}_x64.msix"
+    out = DIST / f"ArunlabMerge_{ver}_x64.msix"
     subprocess.run([makeappx, "pack", "/d", str(STAGE), "/p", str(out), "/o"], check=True)
     print(f"MSIX: {out} ({out.stat().st_size / 1e6:.1f} MB)")
     return 0

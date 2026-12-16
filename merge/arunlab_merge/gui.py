@@ -1,4 +1,4 @@
-"""หน้าจอโปรแกรม (PySide6) — หน้าตาชุดเดียวกับ OpenThai OCR / OpenThai ถอดเสียง"""
+"""หน้าจอโปรแกรม (PySide6) — หน้าตาชุดเดียวกับ Arunlab OCR / Arunlab ถอดเสียง"""
 from __future__ import annotations
 
 import html
@@ -26,7 +26,7 @@ FILE_FILTER = "ไฟล์ตาราง (*.xlsx *.xlsm *.xlsb *.xls *.ods *.c
 
 
 def no_dialog() -> bool:
-    return bool(os.environ.get("OPENTHAI_MERGE_NO_DIALOG"))
+    return bool(os.environ.get("ARUNLAB_MERGE_NO_DIALOG"))
 
 
 def resource_path(rel: str) -> str:
@@ -44,6 +44,18 @@ def _log(*a):
 
 # ---------------------------------------------------------------- งานเบื้องหลัง
 
+
+
+def settings() -> QSettings:
+    """ค่าที่ผู้ใช้ตั้งไว้ — ครั้งแรกหลังเปลี่ยนชื่อโปรแกรม ย้ายค่าจากชื่อเดิม (OpenThaiMerge) มาให้"""
+    st = QSettings("arthit.f", "ArunlabMerge")
+    if not st.allKeys() and not st.value("_migrated", False, type=bool):
+        old = QSettings("arthit.f", "OpenThaiMerge")
+        for k in old.allKeys():
+            st.setValue(k, old.value(k))
+        st.setValue("_migrated", True)
+        st.sync()
+    return st
 
 class Worker(QThread):
     done = Signal(object)
@@ -492,7 +504,7 @@ def detect_kind(a: pl.DataFrame, col_a: str, b: pl.DataFrame | None, col_b: str 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.settings = QSettings("arthit.f", "OpenThaiMerge")
+        self.settings = settings()
         self.setWindowTitle(f"{APP_NAME_TH} {__version__}")
         ico = resource_path("assets/app_icon.png")
         if os.path.exists(ico):
@@ -1581,7 +1593,7 @@ class MainWindow(QMainWindow):
             self._show_error(str(e))
             return
         start = os.path.join(self.settings.value("last_template_dir", os.path.expanduser("~")), "แม่แบบจับคู่.otm.json")
-        path, _ = QFileDialog.getSaveFileName(self, "บันทึกแม่แบบ", start, "แม่แบบ OpenThai Merge (*.otm.json *.json)")
+        path, _ = QFileDialog.getSaveFileName(self, "บันทึกแม่แบบ", start, "แม่แบบ Arunlab Merge (*.otm.json *.json)")
         if path:
             self.save_template_to(path, d)
 
@@ -1598,14 +1610,14 @@ class MainWindow(QMainWindow):
         import json as _json
         if not path:
             start = self.settings.value("last_template_dir", os.path.expanduser("~"))
-            path, _ = QFileDialog.getOpenFileName(self, "เปิดแม่แบบ", start, "แม่แบบ OpenThai Merge (*.otm.json *.json)")
+            path, _ = QFileDialog.getOpenFileName(self, "เปิดแม่แบบ", start, "แม่แบบ Arunlab Merge (*.otm.json *.json)")
             if not path:
                 return
         try:
             with open(path, encoding="utf-8") as f:
                 d = _json.load(f)
             if d.get("app") != APP_NAME or "settings" not in d:
-                raise ValueError("ไม่ใช่ไฟล์แม่แบบของ OpenThai Merge")
+                raise ValueError("ไม่ใช่ไฟล์แม่แบบของ Arunlab Merge")
             E.settings_from_dict(d["settings"])
         except (OSError, ValueError, E.MergeError) as e:
             self._show_error(f"เปิดแม่แบบไม่ได้: {e}")
@@ -1712,7 +1724,7 @@ def create_app(argv=None):
     app = QApplication.instance() or QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
-    mode = QSettings("arthit.f", "OpenThaiMerge").value("theme", "system")
+    mode = settings().value("theme", "system")
     T.apply(app, mode)
     return app
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""สร้างโปรแกรม OpenThai ถอดเสียง (Windows / Mac / Linux) ด้วย PyInstaller
+"""สร้างโปรแกรม Arunlab ถอดเสียง (Windows / Mac / Linux) ด้วย PyInstaller
 python build.py   (รันในโฟลเดอร์ transcribe หลังติดตั้ง requirements.txt)
 """
 import os
@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 os.chdir(HERE)
 REPO = "iapp/OpenThai2.1-ASR-Edge-20261205"
 REV = "783ff111a86527de0997a4ab9293a4b5fec84096"   # ล็อกรุ่นโมเดล
-NAME = "OpenThaiTranscribe"
+NAME = "ArunlabTranscribe"
 SEP = ";" if os.name == "nt" else ":"
 
 # 1) โมเดล (TDT: encoder + decoder_joint) + สัญญาอนุญาต
@@ -41,7 +41,7 @@ args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--window
 if icon:
     args += ["--icon", icon]
 if platform.system() == "Darwin":
-    args += ["--osx-bundle-identifier", "com.arthitf.openthaitranscribe"]
+    args += ["--osx-bundle-identifier", "com.arthitf.arunlabtranscribe"]
 if platform.system() == "Windows" and Path("version_info.txt").exists():
     args += ["--version-file", "version_info.txt"]
 args += ["app.py"]
@@ -61,29 +61,30 @@ elif platform.system() == "Darwin":
     stage.mkdir()
     shutil.copytree(dist / f"{NAME}.app", stage / f"{NAME}.app", symlinks=True)
     os.symlink("/Applications", stage / "Applications")
-    subprocess.check_call(["hdiutil", "create", "-volname", "OpenThai Transcribe", "-srcfolder", str(stage),
+    subprocess.check_call(["hdiutil", "create", "-volname", "Arunlab Transcribe", "-srcfolder", str(stage),
                            "-ov", "-format", "UDZO", str(dist / f"{NAME}_mac.dmg")])
 else:
     root = dist / NAME
     (root / "install.sh").write_text(r'''#!/bin/bash
-# ติดตั้ง OpenThai ถอดเสียง ให้ผู้ใช้คนนี้ (~/.local) และเพิ่มในเมนูโปรแกรม
+# ติดตั้ง Arunlab ถอดเสียง ให้ผู้ใช้คนนี้ (~/.local) และเพิ่มในเมนูโปรแกรม
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-DEST="$HOME/.local/share/OpenThaiTranscribe"
+DEST="$HOME/.local/share/ArunlabTranscribe"
+rm -rf "$HOME/.local/share/OpenThaiTranscribe" "$HOME/.local/bin/openthai-transcribe" "$HOME/.local/share/applications/openthai-transcribe.desktop"  # รุ่นเดิมที่ยังชื่อ OpenThai
 mkdir -p "$DEST" "$HOME/.local/bin" "$HOME/.local/share/applications"
 cp -a "$HERE/." "$DEST/"
-ln -sf "$DEST/OpenThaiTranscribe" "$HOME/.local/bin/openthai-transcribe"
-cat > "$HOME/.local/share/applications/openthai-transcribe.desktop" <<DESK
+ln -sf "$DEST/ArunlabTranscribe" "$HOME/.local/bin/arunlab-transcribe"
+cat > "$HOME/.local/share/applications/arunlab-transcribe.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=OpenThai ถอดเสียง
+Name=Arunlab ถอดเสียง
 Comment=ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ
-Exec="$DEST/OpenThaiTranscribe" %F
+Exec="$DEST/ArunlabTranscribe" %F
 Icon=$DEST/_internal/assets/app_icon.png
 Terminal=false
 Categories=AudioVideo;Office;
 DESK
-echo "ติดตั้งแล้ว: เปิดจากเมนูโปรแกรม หรือพิมพ์ openthai-transcribe"
+echo "ติดตั้งแล้ว: เปิดจากเมนูโปรแกรม หรือพิมพ์ arunlab-transcribe"
 ''', encoding="utf-8")
     os.chmod(root / "install.sh", 0o755)
     subprocess.check_call(["tar", "-czf", str(dist / f"{NAME}_linux_x64.tar.gz"), "-C", str(dist), NAME])

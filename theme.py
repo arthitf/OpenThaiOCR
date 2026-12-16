@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """ธีมหน้าตาโปรแกรม (สว่าง / มืด / ตามระบบ) สำหรับ ttk + tk ทั้งโปรแกรม
-ใช้สีชุดเดียวกับโปรแกรม OpenThai ถอดเสียง
+ใช้สีชุดเดียวกับโปรแกรม Arunlab ถอดเสียง
 - เรียก prepare(root) ก่อนสร้าง widget (ตั้งฟอนต์/ค่าเริ่มต้นของ tk widget)
 - เรียก apply(root, mode) ได้ทุกเมื่อเพื่อสลับธีม (ปรับ widget ที่สร้างไปแล้วให้ด้วย)
 """
@@ -25,7 +25,13 @@ PALETTES = {
 _MUTED_FG = {"#555", "#555555", "#777", "#777777", "#999", "#999999", "#888", "#888888", "#335", "#666"}
 _FONT_CANDIDATES = ("Leelawadee UI", "Leelawadee", "Thonburi", "Sukhumvit Set", "Noto Sans Thai UI",
                     "Noto Sans Thai", "IBM Plex Sans Thai", "Sarabun", "Tahoma", "Loma", "Garuda", "Waree")
-_CFG = Path.home() / ".openthaiocr.json"
+_CFG = Path.home() / ".arunlab-ocr.json"
+_OLD_CFG = Path.home() / ".openthaiocr.json"   # ชื่อเดิมก่อนเปลี่ยนเป็น Arunlab — ย้ายค่าที่ตั้งไว้มาให้ครั้งแรก
+if not _CFG.exists() and _OLD_CFG.exists():
+    try:
+        _CFG.write_text(_OLD_CFG.read_text(encoding="utf-8"), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
 
 P = dict(PALETTES["light"])
 FAMILY = "Tahoma"

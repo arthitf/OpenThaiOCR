@@ -1,4 +1,4 @@
-"""ทดสอบตัวเองในโปรแกรมที่ build แล้ว:  OpenThaiMerge --selftest
+"""ทดสอบตัวเองในโปรแกรมที่ build แล้ว:  ArunlabMerge --selftest
 ทดสอบทั้ง engine และหน้าจอ (offscreen) ตั้งแต่เปิดไฟล์ → ตรวจสอบ → บันทึก → อ่านผลกลับ
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ def run() -> int:
         out(traceback.format_exc())
         ok = False
     out(f"{'PASS' if ok else 'FAIL'} in {time.time() - t0:.1f}s")
-    dest = os.environ.get("OPENTHAI_MERGE_SELFTEST")
+    dest = os.environ.get("ARUNLAB_MERGE_SELFTEST")
     if dest:
         os.makedirs(dest, exist_ok=True)
         with open(os.path.join(dest, "selftest.txt"), "w", encoding="utf-8") as f:
@@ -67,7 +67,7 @@ def run() -> int:
 def _body(check, out):
     from . import __version__
     from . import engine as E
-    out(f"OpenThai Merge {__version__} self-test")
+    out(f"Arunlab Merge {__version__} self-test")
 
     with tempfile.TemporaryDirectory() as d:
         a, b = _make_inputs(d)
@@ -121,7 +121,7 @@ def _body(check, out):
 
         # ---- GUI (offscreen)
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        os.environ["OPENTHAI_MERGE_NO_DIALOG"] = "1"
+        os.environ["ARUNLAB_MERGE_NO_DIALOG"] = "1"
         from PySide6.QtCore import QSettings
         QSettings.setDefaultFormat(QSettings.IniFormat)
         QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, d)

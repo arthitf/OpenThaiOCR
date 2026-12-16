@@ -24,7 +24,7 @@ METHODS = {
     "mask": "ปิดบังบางส่วน ถอดกลับไม่ได้",
 }
 PREFIX = "ENC1:"
-_PSEUDO_SALT = b"OpenThaiMerge-pseudonym-v1"
+_PSEUDO_SALT = b"ArunlabMerge-pseudonym-v1"
 
 
 class ProtectError(Exception):

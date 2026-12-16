@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""สร้างโปรแกรม OpenThai จับคู่ข้อมูล (Windows / Mac / Linux) ด้วย PyInstaller
+"""สร้างโปรแกรม Arunlab จับคู่ข้อมูล (Windows / Mac / Linux) ด้วย PyInstaller
 python build.py   (รันในโฟลเดอร์ merge หลังติดตั้ง requirements.txt)
-เวอร์ชันอ่านจาก openthai_merge/__init__.py ที่เดียว แล้วส่งต่อให้ version_info / Inno Setup / Mac
+เวอร์ชันอ่านจาก arunlab_merge/__init__.py ที่เดียว แล้วส่งต่อให้ version_info / Inno Setup / Mac
 """
 import os
 import platform
@@ -13,9 +13,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)
-NAME = "OpenThaiMerge"
+NAME = "ArunlabMerge"
 SEP = ";" if os.name == "nt" else ":"
-VERSION = re.search(r'__version__\s*=\s*"([^"]+)"', (HERE / "openthai_merge/__init__.py").read_text("utf-8"))[1]
+VERSION = re.search(r'__version__\s*=\s*"([^"]+)"', (HERE / "arunlab_merge/__init__.py").read_text("utf-8"))[1]
 V4 = tuple(int(x) for x in (VERSION.split(".") + ["0"] * 4)[:4])
 print("version", VERSION)
 
@@ -26,12 +26,12 @@ print("version", VERSION)
   kids=[
     StringFileInfo([StringTable('040904B0', [
         StringStruct('CompanyName', 'arthit.f'),
-        StringStruct('FileDescription', 'OpenThai Merge - match and merge Excel/CSV files (offline)'),
+        StringStruct('FileDescription', 'Arunlab Merge - match and merge Excel/CSV files (offline)'),
         StringStruct('FileVersion', '{VERSION}'),
         StringStruct('InternalName', '{NAME}'),
         StringStruct('LegalCopyright', 'Developed by arthit.f'),
         StringStruct('OriginalFilename', '{NAME}.exe'),
-        StringStruct('ProductName', 'OpenThai Merge'),
+        StringStruct('ProductName', 'Arunlab Merge'),
         StringStruct('ProductVersion', '{VERSION}')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
@@ -56,7 +56,7 @@ for m in excludes:
 if icon:
     args += ["--icon", icon]
 if platform.system() == "Darwin":
-    args += ["--osx-bundle-identifier", "com.arthitf.openthaimerge"]
+    args += ["--osx-bundle-identifier", "com.arthitf.arunlabmerge"]
 if platform.system() == "Linux":
     args += ["--strip"]   # ตัด debug symbol ให้ไฟล์เล็กลง (Mac ไม่ตัด เพราะลายเซ็นไลบรารีจะเสีย)
 if platform.system() == "Windows":
@@ -123,7 +123,7 @@ elif platform.system() == "Darwin":
     if plist.exists():
         import plistlib
         d = plistlib.loads(plist.read_bytes())
-        d.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION, CFBundleDisplayName="OpenThai Merge",
+        d.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION, CFBundleDisplayName="Arunlab Merge",
                  NSHighResolutionCapable=True)
         plist.write_bytes(plistlib.dumps(d))
     stage = dist / "dmg"
@@ -131,30 +131,31 @@ elif platform.system() == "Darwin":
     stage.mkdir()
     shutil.copytree(dist / f"{NAME}.app", stage / f"{NAME}.app", symlinks=True)
     os.symlink("/Applications", stage / "Applications")
-    subprocess.check_call(["hdiutil", "create", "-volname", "OpenThai Merge", "-srcfolder", str(stage),
+    subprocess.check_call(["hdiutil", "create", "-volname", "Arunlab Merge", "-srcfolder", str(stage),
                            "-ov", "-format", "UDZO", str(dist / f"{NAME}_mac.dmg")])
 else:
     root = dist / NAME
     (root / "install.sh").write_text(r'''#!/bin/bash
-# ติดตั้ง OpenThai จับคู่ข้อมูล ให้ผู้ใช้คนนี้ (~/.local) และเพิ่มในเมนูโปรแกรม
+# ติดตั้ง Arunlab จับคู่ข้อมูล ให้ผู้ใช้คนนี้ (~/.local) และเพิ่มในเมนูโปรแกรม
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-DEST="$HOME/.local/share/OpenThaiMerge"
+DEST="$HOME/.local/share/ArunlabMerge"
+rm -rf "$HOME/.local/share/OpenThaiMerge" "$HOME/.local/bin/openthai-merge" "$HOME/.local/share/applications/openthai-merge.desktop"  # รุ่นเดิมที่ยังชื่อ OpenThai
 mkdir -p "$DEST" "$HOME/.local/bin" "$HOME/.local/share/applications"
 cp -a "$HERE/." "$DEST/"
-ln -sf "$DEST/OpenThaiMerge" "$HOME/.local/bin/openthai-merge"
-cat > "$HOME/.local/share/applications/openthai-merge.desktop" <<DESK
+ln -sf "$DEST/ArunlabMerge" "$HOME/.local/bin/arunlab-merge"
+cat > "$HOME/.local/share/applications/arunlab-merge.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=OpenThai จับคู่ข้อมูล
+Name=Arunlab จับคู่ข้อมูล
 Comment=จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ (ออฟไลน์)
-Exec="$DEST/OpenThaiMerge" %F
+Exec="$DEST/ArunlabMerge" %F
 Icon=$DEST/_internal/assets/app_icon.png
 Terminal=false
 Categories=Office;Spreadsheet;
 MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;
 DESK
-echo "ติดตั้งแล้ว: เปิดจากเมนูโปรแกรม หรือพิมพ์ openthai-merge"
+echo "ติดตั้งแล้ว: เปิดจากเมนูโปรแกรม หรือพิมพ์ arunlab-merge"
 ''', encoding="utf-8")
     os.chmod(root / "install.sh", 0o755)
     subprocess.check_call(["tar", "-czf", str(dist / f"{NAME}_linux_x64.tar.gz"), "-C", str(dist), NAME])

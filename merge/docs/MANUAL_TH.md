@@ -1,10 +1,10 @@
-# คู่มือการใช้งาน OpenThai จับคู่ข้อมูล (OpenThai Merge) รุ่น 1.1.0
+# คู่มือการใช้งาน Arunlab จับคู่ข้อมูล (Arunlab Merge) รุ่น 1.1.0
 
 ฉบับวันที่ 15 ธันวาคม 2569 · พัฒนาโดย arthit.f
 
 ## 1. ภาพรวมโปรแกรม
 
-OpenThai จับคู่ข้อมูล ใช้จับคู่และรวมข้อมูลจากไฟล์ Excel หรือ CSV สองไฟล์ด้วยคอลัมน์ที่ใช้ร่วมกัน (key) เช่น เลขเฉพาะ รหัสหน่วยบริการ หรือวันที่ ใช้แทน VLOOKUP ได้ และทำงานออฟไลน์ทั้งหมด ข้อมูลไม่ออกจากเครื่อง
+Arunlab จับคู่ข้อมูล ใช้จับคู่และรวมข้อมูลจากไฟล์ Excel หรือ CSV สองไฟล์ด้วยคอลัมน์ที่ใช้ร่วมกัน (key) เช่น เลขเฉพาะ รหัสหน่วยบริการ หรือวันที่ ใช้แทน VLOOKUP ได้ และทำงานออฟไลน์ทั้งหมด ข้อมูลไม่ออกจากเครื่อง
 
 เหมาะกับงานเช่น
 
@@ -15,7 +15,7 @@ OpenThai จับคู่ข้อมูล ใช้จับคู่แล�
 
 จุดที่ต่างจาก VLOOKUP
 
-| เรื่อง | VLOOKUP ใน Excel | OpenThai จับคู่ข้อมูล |
+| เรื่อง | VLOOKUP ใน Excel | Arunlab จับคู่ข้อมูล |
 | --- | --- | --- |
 | key หน้าตาไม่เหมือนกัน (ขีด ช่องว่าง เลขไทย 0 นำหน้า พ.ศ./ค.ศ.) | หาไม่เจอ | ปรับให้ตรงกันอัตโนมัติ และแสดงตัวอย่างก่อน-หลัง |
 | key ซ้ำในไฟล์ที่ค้นหา | เอาแถวแรกโดยไม่แจ้ง | แจ้งจำนวน ให้เลือกวิธีจัดการ และแยกชีต key ซ้ำ |
@@ -25,14 +25,14 @@ OpenThai จับคู่ข้อมูล ใช้จับคู่แล�
 
 ## 2. การติดตั้ง
 
-ดาวน์โหลดไฟล์ติดตั้งได้จากหน้า Actions ของ repo OpenThaiOCR (Build OpenThai Merge > Artifacts) ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม
+ดาวน์โหลดไฟล์ติดตั้งได้จากหน้า Actions ของ repo ArunlabOCR (Build Arunlab Merge > Artifacts) ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม
 
 | ระบบ | ไฟล์ | วิธีติดตั้ง | ต้องการขั้นต่ำ |
 | --- | --- | --- | --- |
-| Windows | OpenThaiMerge\_Setup\_v1.1.0.exe (60 MB) | ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล | Windows 10/11 64 บิต |
-| Windows (ไม่ติดตั้ง) | OpenThaiMerge\_win.zip | แตกไฟล์แล้วเปิด OpenThaiMerge.exe | Windows 10/11 64 บิต |
-| Mac ชิป M | OpenThaiMerge\_mac.dmg (88 MB) | ลากไอคอนไปที่ Applications | macOS 14 ขึ้นไป |
-| Linux | OpenThaiMerge\_linux\_x64.tar.gz (110 MB) | แตกไฟล์แล้วรัน install.sh | Ubuntu 22.04 ขึ้นไป |
+| Windows | ArunlabMerge\_Setup\_v1.1.0.exe (60 MB) | ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล | Windows 10/11 64 บิต |
+| Windows (ไม่ติดตั้ง) | ArunlabMerge\_win.zip | แตกไฟล์แล้วเปิด ArunlabMerge.exe | Windows 10/11 64 บิต |
+| Mac ชิป M | ArunlabMerge\_mac.dmg (88 MB) | ลากไอคอนไปที่ Applications | macOS 14 ขึ้นไป |
+| Linux | ArunlabMerge\_linux\_x64.tar.gz (110 MB) | แตกไฟล์แล้วรัน install.sh | Ubuntu 22.04 ขึ้นไป |
 
 - แนะนำหน่วยความจำ (RAM) 8 GB ขึ้นไป สำหรับไฟล์หลักล้านแถว (ไฟล์ 1 ล้านแถวใช้ประมาณ 2.5 GB)
 - Windows อาจขึ้นหน้าจอ "Windows protected your PC" เพราะโปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล ให้กด More info > Run anyway
@@ -45,7 +45,7 @@ OpenThai จับคู่ข้อมูล ใช้จับคู่แล�
 
 หน้าจอมีส่วนเดียว เรียงตามลำดับงานจากบนลงล่าง ซ้ายไปขวา ไม่ต้องสลับแท็บ
 
-![หน้าจอหลักของ OpenThai จับคู่ข้อมูล รุ่น 1.1.0 ขณะเปิดไฟล์เคลมและทะเบียนสิทธิ](images/main.png)
+![หน้าจอหลักของ Arunlab จับคู่ข้อมูล รุ่น 1.1.0 ขณะเปิดไฟล์เคลมและทะเบียนสิทธิ](images/main.png)
 
 | ส่วน | ใช้ทำอะไร |
 | --- | --- |
@@ -289,21 +289,21 @@ OpenThai จับคู่ข้อมูล ใช้จับคู่แล�
 
 ### ตรวจสอบหลังติดตั้ง (self-test)
 
-ตั้งตัวแปรสภาพแวดล้อม OPENTHAI\_MERGE\_SELFTEST เป็นโฟลเดอร์ปลายทาง แล้วเปิดโปรแกรม โปรแกรมจะทดสอบ 32 รายการ (อ่านไฟล์ จับคู่ เทียบค่า ชื่อใกล้เคียง เข้ารหัส/ถอดรหัส แม่แบบ หลายไฟล์ บันทึก และหน้าจอ) แล้วเขียนผลลง selftest.txt บรรทัดแรกเป็น PASS หรือ FAIL
+ตั้งตัวแปรสภาพแวดล้อม ARUNLAB\_MERGE\_SELFTEST เป็นโฟลเดอร์ปลายทาง แล้วเปิดโปรแกรม โปรแกรมจะทดสอบ 32 รายการ (อ่านไฟล์ จับคู่ เทียบค่า ชื่อใกล้เคียง เข้ารหัส/ถอดรหัส แม่แบบ หลายไฟล์ บันทึก และหน้าจอ) แล้วเขียนผลลง selftest.txt บรรทัดแรกเป็น PASS หรือ FAIL
 
 ```
 # Windows (PowerShell)
-$env:OPENTHAI_MERGE_SELFTEST = "C:\temp\st"; & "$env:LOCALAPPDATA\Programs\OpenThaiMerge\OpenThaiMerge.exe"
+$env:ARUNLAB_MERGE_SELFTEST = "C:\temp\st"; & "$env:LOCALAPPDATA\Programs\ArunlabMerge\ArunlabMerge.exe"
 
 # Mac / Linux
-OPENTHAI_MERGE_SELFTEST=/tmp/st ./OpenThaiMerge
+ARUNLAB_MERGE_SELFTEST=/tmp/st ./ArunlabMerge
 ```
 
 ### การ build รุ่นใหม่
 
 - โค้ดอยู่ในโฟลเดอร์ merge/ ของ repo arthitf/OpenThaiOCR
-- แก้เลขรุ่นที่เดียวคือ merge/openthai\_merge/**init**.py แล้ว build.py จะส่งต่อให้ไฟล์ exe ตัวติดตั้ง และ Mac เอง
-- สั่ง build ที่แท็บ Actions > Build OpenThai Merge > Run workflow ได้ผล 4 งาน: unit test, Windows, Mac ชิป M, Linux ทุกงานรัน self-test กับโปรแกรมที่ build แล้วก่อนอัปโหลดไฟล์
+- แก้เลขรุ่นที่เดียวคือ merge/arunlab\_merge/**init**.py แล้ว build.py จะส่งต่อให้ไฟล์ exe ตัวติดตั้ง และ Mac เอง
+- สั่ง build ที่แท็บ Actions > Build Arunlab Merge > Run workflow ได้ผล 4 งาน: unit test, Windows, Mac ชิป M, Linux ทุกงานรัน self-test กับโปรแกรมที่ build แล้วก่อนอัปโหลดไฟล์
 - ค่าที่ผู้ใช้ตั้งไว้เก็บใน QSettings (Windows registry หรือโฟลเดอร์ผู้ใช้) ติดตั้งทับแล้วค่าไม่หาย
 
 ### รุ่นและสัญญาอนุญาต

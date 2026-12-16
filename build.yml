@@ -1,7 +1,7 @@
 # สร้างโปรแกรมบนคลาวด์ของ GitHub ทั้ง Windows และ Mac ชิป M
-# วิธีใช้: แท็บ Actions > Build OpenThai OCR > Run workflow
+# วิธีใช้: แท็บ Actions > Build Arunlab OCR > Run workflow
 # เสร็จแล้วโหลดไฟล์ zip จากหัวข้อ Artifacts ด้านล่างของหน้าผลการรัน
-name: Build OpenThai OCR
+name: Build Arunlab OCR
 
 on:
   workflow_dispatch:
@@ -21,8 +21,8 @@ jobs:
         run: build.bat
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiOCR_win
-          path: dist/OpenThaiOCR_win.zip
+          name: ArunlabOCR_win
+          path: dist/ArunlabOCR_win.zip
 
   mac-apple-silicon:
     runs-on: macos-14   # เครื่อง Mac ชิป M (arm64)
@@ -35,5 +35,5 @@ jobs:
         run: bash build_mac.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiOCR_mac
-          path: dist/OpenThaiOCR_mac.zip
+          name: ArunlabOCR_mac
+          path: dist/ArunlabOCR_mac.zip

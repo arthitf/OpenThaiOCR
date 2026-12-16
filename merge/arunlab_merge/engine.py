@@ -1254,7 +1254,7 @@ def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]]
         if df.height + 1 > EXCEL_MAX_ROWS:
             raise MergeError(f"ชีต '{name}' มี {df.height:,} แถว เกินขีดจำกัดของ Excel (1,048,575 แถว)\nให้บันทึกเป็น CSV แทน")
     _check_writable(path)
-    tmp = path + ".tmp-openthai"
+    tmp = path + ".tmp-arunlab"
     total = sum(df.height for _, df in sheets) or 1
     done = 0
     try:
@@ -1367,7 +1367,7 @@ def write_excel(res: MergeResult, path: str, summary_rows: list[tuple[str, str]]
 def write_csv(df: pl.DataFrame, path: str, protect=None) -> None:
     df = _protect_sheets([("x", df)], protect)[0][1]
     _check_writable(path)
-    tmp = path + ".tmp-openthai"
+    tmp = path + ".tmp-arunlab"
     try:
         df.write_csv(tmp, include_bom=True)  # BOM ให้ Excel เปิดภาษาไทยได้ถูก
         os.replace(tmp, path)
@@ -1482,7 +1482,7 @@ def decrypt_file(src: str, dst: str, password: str, progress=None) -> int:
     else:
         _check_writable(dst)
         import xlsxwriter
-        tmp = dst + ".tmp-openthai"
+        tmp = dst + ".tmp-arunlab"
         try:
             wb = xlsxwriter.Workbook(tmp, {"constant_memory": True, "strings_to_numbers": False,
                                            "strings_to_formulas": False, "strings_to_urls": False})

@@ -1,4 +1,4 @@
-# Remove parts of the packaged app that OpenThai OCR does not use (CPU-only OpenVINO, PyMuPDF layout models)
+# Remove parts of the packaged app that Arunlab OCR does not use (CPU-only OpenVINO, PyMuPDF layout models)
 param([string]$Root)
 $names = @('openvino_intel_npu_*', 'openvino_intel_gpu_plugin*', 'openvino_tensorflow_frontend*',
            'openvino_tensorflow_lite_frontend*', 'openvino_pytorch_frontend*', 'openvino_paddle_frontend*',
