@@ -6,7 +6,19 @@ name: Build Arunlab OCR
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*", "ocr-v*"]
+    paths:
+      - "*.py"
+      - "*.spec"
+      - "*.iss"
+      - "*.bat"
+      - "*.sh"
+      - "requirements.txt"
+      - "version_info.txt"
+      - "wordseg/**"
+      - "app_icon.*"
+      - ".github/workflows/build.yml"
 
 jobs:
   windows:
@@ -98,9 +110,10 @@ jobs:
           [ $code -eq 124 ]
 
   release:
-    # ออก Release อัตโนมัติเมื่อ push tag ocr-v<เลขรุ่น> เช่น ocr-v1.2.0
+    # ออก Release อัตโนมัติ: เมื่อแก้เลขรุ่นในโค้ดแล้วรวมเข้า main ระบบสร้าง tag ocr-v<เลขรุ่น> + Release ให้เอง
+    # (ถ้ามี Release ของรุ่นนั้นแล้วจะข้าม) หรือ push tag ocr-v<เลขรุ่น> เองก็ได้
     # ลิงก์ดาวน์โหลดในหน้าเว็บ (docs/index.html) อ่านจาก Release ล่าสุดของแต่ละโปรแกรม
-    if: startsWith(github.ref, 'refs/tags/ocr-v')
+    if: startsWith(github.ref, 'refs/tags/ocr-v') || github.ref == 'refs/heads/main'
     needs: [windows, mac-apple-silicon, linux]
     runs-on: ubuntu-latest
     permissions:
@@ -109,6 +122,7 @@ jobs:
       run:
         working-directory: .
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -118,12 +132,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la out
-          V="${GITHUB_REF_NAME#ocr-v}"
-          # ถ้าสร้าง Release จากหน้าเว็บ GitHub ไว้แล้ว ให้แนบไฟล์เข้า Release เดิม
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"; V="${TAG#ocr-v}"
           else
-            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            V="$(grep -m1 -oP 'VERSION *= *"\K[0-9.]+' app.py)"; TAG="ocr-v$V"
+            test -n "$V" || { echo "อ่านเลขรุ่นไม่ได้"; exit 1; }
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "มี Release $TAG แล้ว ข้าม (ถ้าจะออกรุ่นใหม่ให้เพิ่มเลขรุ่นในโค้ด)"; exit 0
+            fi
+          fi
+          # ถ้ามี Release ของ tag นี้อยู่แล้ว (เช่นสร้างจากหน้าเว็บ GitHub) ให้แนบไฟล์เข้า Release เดิม
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "Arunlab OCR $V" \
-              --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"
+              --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://arthitf.github.io/arunlab/"
           fi
