@@ -119,6 +119,11 @@ jobs:
         run: |
           ls -la out
           V="${GITHUB_REF_NAME#ocr-v}"
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
-            --title "Arunlab OCR $V" \
-            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"
+          # ถ้าสร้าง Release จากหน้าเว็บ GitHub ไว้แล้ว ให้แนบไฟล์เข้า Release เดิม
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+              --title "Arunlab OCR $V" \
+              --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"
+          fi
