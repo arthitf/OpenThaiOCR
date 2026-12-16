@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""OpenThai ถอดเสียง — ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ ทำงานในเครื่อง ไม่ต้องต่อเน็ต
+"""Arunlab ถอดเสียง — ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ ทำงานในเครื่อง ไม่ต้องต่อเน็ต
 โมเดล OpenThai2.1 ASR Edge โดย iApp Technology (OpenThai Community License 1.0)
 """
 from __future__ import annotations
@@ -13,8 +13,8 @@ import time
 import traceback
 from pathlib import Path
 
-APP = "OpenThai ถอดเสียง"
-VERSION = "1.1.0"
+APP = "Arunlab ถอดเสียง"
+VERSION = "1.2.0"
 IS_WIN, IS_MAC = sys.platform == "win32", sys.platform == "darwin"
 
 # สี (โหมดสว่าง, โหมดมืด)
@@ -657,7 +657,7 @@ def selftest(out_dir: str) -> int:
         tr = core.Transcriber()
         rep.append(f"OK  model loaded in {time.time() - t0:.1f}s, threads={tr.threads}")
         # เสียงทดสอบ: ไฟล์เสียงพูดจริงจาก env (CI สร้างด้วย TTS) หรือเสียงสังเคราะห์
-        speech = os.environ.get("OPENTHAI_ASR_SPEECH")
+        speech = os.environ.get("ARUNLAB_ASR_SPEECH")
         if speech and Path(speech).exists():
             x = core.load_audio(speech)
         else:
@@ -715,7 +715,7 @@ def selftest(out_dir: str) -> int:
                        f"text={r.text[:80]!r} outputs={[o.name for o in outs]} in {r.seconds:.2f}s")
         if speech:
             wav_text = texts.get(".wav", "")
-            want = os.environ.get("OPENTHAI_ASR_EXPECT", "")
+            want = os.environ.get("ARUNLAB_ASR_EXPECT", "")
             hit = bool(wav_text.strip()) and (not want or all(w in wav_text.replace(" ", "") for w in want.split(",")))
             ok &= hit
             rep.append(f"{'OK ' if hit else 'MISS'} speech: {wav_text!r} expect {want!r}")
@@ -733,6 +733,6 @@ def selftest(out_dir: str) -> int:
 if __name__ == "__main__":
     import multiprocessing
     multiprocessing.freeze_support()
-    if os.environ.get("OPENTHAI_ASR_SELFTEST"):
-        sys.exit(selftest(os.environ["OPENTHAI_ASR_SELFTEST"]))
+    if os.environ.get("ARUNLAB_ASR_SELFTEST"):
+        sys.exit(selftest(os.environ["ARUNLAB_ASR_SELFTEST"]))
     main()

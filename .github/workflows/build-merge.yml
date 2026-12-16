@@ -1,12 +1,13 @@
-# สร้างโปรแกรม OpenThai จับคู่ข้อมูล (Windows, Mac ชิป M, Linux)
-# วิธีใช้: แท็บ Actions > Build OpenThai Merge > Run workflow  แล้วโหลดจาก Artifacts
+# สร้างโปรแกรม Arunlab จับคู่ข้อมูล (Windows, Mac ชิป M, Linux)
+# วิธีใช้: แท็บ Actions > Build Arunlab Merge > Run workflow  แล้วโหลดจาก Artifacts
 # (ไฟล์นี้วางที่ .github/workflows/ ของ repo ส่วนโค้ดอยู่ในโฟลเดอร์ merge/)
-name: Build OpenThai Merge
+name: Build Arunlab Merge
 
 on:
   workflow_dispatch:
   push:
-    branches: [openthai-merge]
+    branches: [main, arunlab-rename]
+    tags: ["merge-v*"]
     paths:
       - "merge/**"
       - ".github/workflows/build-merge.yml"
@@ -52,8 +53,8 @@ jobs:
       - name: Self-test (packaged exe)
         shell: pwsh
         run: |
-          $env:OPENTHAI_MERGE_SELFTEST = "$PWD\st"
-          Start-Process -Wait -FilePath "dist\OpenThaiMerge\OpenThaiMerge.exe"
+          $env:ARUNLAB_MERGE_SELFTEST = "$PWD\st"
+          Start-Process -Wait -FilePath "dist\ArunlabMerge\ArunlabMerge.exe"
           Get-Content st\selftest.txt
           if (-not (Select-String -Path st\selftest.txt -Pattern '^PASS' -Quiet)) { exit 1 }
       - name: Build MSIX (Microsoft Store)
@@ -61,7 +62,7 @@ jobs:
       - name: MSIX install test (self-signed copy, installed package self-test)
         shell: pwsh
         run: |
-          $msix = (Get-ChildItem dist\OpenThaiMerge_*_x64.msix).FullName
+          $msix = (Get-ChildItem dist\ArunlabMerge_*_x64.msix).FullName
           $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
           $signtool = (Get-ChildItem "$kits\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
           $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=CA435B1F-1987-4413-8F57-38C5118F8BB5" `
@@ -76,8 +77,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Add-AppxPackage -Path test.msix
           Get-AppxPackage arthit.f.OpenThaiMerge | Select-Object Name, Version, PackageFamilyName
-          $env:OPENTHAI_MERGE_SELFTEST = "$PWD\st_msix"
-          Start-Process -Wait -FilePath "$env:LOCALAPPDATA\Microsoft\WindowsApps\openthaimerge.exe"
+          $env:ARUNLAB_MERGE_SELFTEST = "$PWD\st_msix"
+          Start-Process -Wait -FilePath "$env:LOCALAPPDATA\Microsoft\WindowsApps\arunlabmerge.exe"
           for ($i = 0; $i -lt 60 -and -not (Test-Path st_msix\selftest.txt); $i++) { Start-Sleep 1 }
           Get-Content st_msix\selftest.txt
           $pass = Select-String -Path st_msix\selftest.txt -Pattern '^PASS' -Quiet
@@ -88,18 +89,18 @@ jobs:
         run: Get-ChildItem dist -File | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiMerge_msix_store
-          path: merge/dist/OpenThaiMerge_*_x64.msix
+          name: ArunlabMerge_msix_store
+          path: merge/dist/ArunlabMerge_*_x64.msix
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiMerge_Setup_win
-          path: merge/dist/OpenThaiMerge_Setup_*.exe
+          name: ArunlabMerge_Setup_win
+          path: merge/dist/ArunlabMerge_Setup_*.exe
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiMerge_win
-          path: merge/dist/OpenThaiMerge_win.zip
+          name: ArunlabMerge_win
+          path: merge/dist/ArunlabMerge_win.zip
           compression-level: 0
 
   mac-apple-silicon:
@@ -117,15 +118,15 @@ jobs:
           python build.py
       - name: Self-test (packaged app)
         run: |
-          OPENTHAI_MERGE_SELFTEST="$PWD/st" dist/OpenThaiMerge.app/Contents/MacOS/OpenThaiMerge || true
+          ARUNLAB_MERGE_SELFTEST="$PWD/st" dist/ArunlabMerge.app/Contents/MacOS/ArunlabMerge || true
           cat st/selftest.txt
           grep -q '^PASS' st/selftest.txt
       - name: Size report
-        run: ls -la dist/*.dmg && du -sh dist/OpenThaiMerge.app
+        run: ls -la dist/*.dmg && du -sh dist/ArunlabMerge.app
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiMerge_mac_dmg
-          path: merge/dist/OpenThaiMerge_mac.dmg
+          name: ArunlabMerge_mac_dmg
+          path: merge/dist/ArunlabMerge_mac.dmg
           compression-level: 0
 
   linux:
@@ -145,20 +146,46 @@ jobs:
           python build.py
       - name: Self-test (packaged app)
         run: |
-          OPENTHAI_MERGE_SELFTEST="$PWD/st" QT_QPA_PLATFORM=offscreen dist/OpenThaiMerge/OpenThaiMerge || true
+          ARUNLAB_MERGE_SELFTEST="$PWD/st" QT_QPA_PLATFORM=offscreen dist/ArunlabMerge/ArunlabMerge || true
           cat st/selftest.txt
           grep -q '^PASS' st/selftest.txt
       - name: Smoke test (open the real window for 20s)
         run: |
           set +e
-          xvfb-run -a timeout 20 dist/OpenThaiMerge/OpenThaiMerge
+          xvfb-run -a timeout 20 dist/ArunlabMerge/ArunlabMerge
           code=$?
           echo "exit code $code (124 = still running after 20s = OK)"
           [ $code -eq 124 ]
       - name: Size report
-        run: ls -la dist/*.tar.gz && du -sh dist/OpenThaiMerge
+        run: ls -la dist/*.tar.gz && du -sh dist/ArunlabMerge
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiMerge_linux_x64
-          path: merge/dist/OpenThaiMerge_linux_x64.tar.gz
+          name: ArunlabMerge_linux_x64
+          path: merge/dist/ArunlabMerge_linux_x64.tar.gz
           compression-level: 0
+
+  release:
+    # ออก Release อัตโนมัติเมื่อ push tag merge-v<เลขรุ่น> เช่น merge-v1.2.0
+    # ลิงก์ดาวน์โหลดในหน้าเว็บ (docs/index.html) อ่านจาก Release ล่าสุดของแต่ละโปรแกรม
+    if: startsWith(github.ref, 'refs/tags/merge-v')
+    needs: [tests, windows, mac-apple-silicon, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          V="${GITHUB_REF_NAME#merge-v}"
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "Arunlab จับคู่ข้อมูล $V" \
+            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"

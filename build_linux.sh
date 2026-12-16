@@ -1,12 +1,12 @@
 #!/bin/bash
-# สร้างโปรแกรม OpenThai OCR สำหรับ Linux (x86_64)
+# สร้างโปรแกรม Arunlab OCR สำหรับ Linux (x86_64)
 # วิธีใช้: เปิด Terminal ในโฟลเดอร์นี้ แล้วพิมพ์   bash build_linux.sh
 # ต้องมี Python 3.10+ ที่มี Tkinter (Ubuntu/Debian: sudo apt install python3-venv python3-tk)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "=========================================================="
-echo "  สร้างโปรแกรม OpenThai OCR สำหรับ Linux"
+echo "  สร้างโปรแกรม Arunlab OCR สำหรับ Linux"
 echo "=========================================================="
 
 # ---- 1) หา Python ที่มี Tkinter
@@ -41,7 +41,7 @@ fi
 # ---- 4) สร้างโปรแกรม
 echo "[4/4] กำลังสร้างโปรแกรม..."
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
-  --name OpenThaiOCR \
+  --name ArunlabOCR \
   --add-data "app_icon.png:assets" \
   --paths model \
   --hidden-import runtime.line_engine \
@@ -72,34 +72,35 @@ echo "[4/4] กำลังสร้างโปรแกรม..."
   --add-data "model/dewarp/inference.onnx:model/dewarp" \
   app.py
 
-cp README_TH.txt dist/OpenThaiOCR/ 2>/dev/null || true
+cp README_TH.txt dist/ArunlabOCR/ 2>/dev/null || true
 
-# ---- ตัวติดตั้ง: ใส่เมนูโปรแกรม + คำสั่ง openthaiocr (ติดตั้งเฉพาะผู้ใช้ ไม่ต้อง sudo)
-cat > dist/OpenThaiOCR/install.sh <<'INSTALL'
+# ---- ตัวติดตั้ง: ใส่เมนูโปรแกรม + คำสั่ง arunlab-ocr (ติดตั้งเฉพาะผู้ใช้ ไม่ต้อง sudo)
+cat > dist/ArunlabOCR/install.sh <<'INSTALL'
 #!/bin/bash
-# ติดตั้ง OpenThai OCR ให้ผู้ใช้คนนี้ (ไม่ต้องใช้ sudo)
+# ติดตั้ง Arunlab OCR ให้ผู้ใช้คนนี้ (ไม่ต้องใช้ sudo)
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
-DEST="$HOME/.local/share/OpenThaiOCR"
+DEST="$HOME/.local/share/ArunlabOCR"
 if [ "$SRC" != "$DEST" ]; then
   rm -rf "$DEST"; mkdir -p "$DEST"; cp -a "$SRC/." "$DEST/"
 fi
-chmod +x "$DEST/OpenThaiOCR"
+chmod +x "$DEST/ArunlabOCR"
+rm -rf "$HOME/.local/share/OpenThaiOCR" "$HOME/.local/bin/openthaiocr" "$HOME/.local/share/applications/openthaiocr.desktop"  # รุ่นเดิมที่ยังชื่อ OpenThai
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-ln -sf "$DEST/OpenThaiOCR" "$HOME/.local/bin/openthaiocr"
-cat > "$HOME/.local/share/applications/openthaiocr.desktop" <<EOF
+ln -sf "$DEST/ArunlabOCR" "$HOME/.local/bin/arunlab-ocr"
+cat > "$HOME/.local/share/applications/arunlab-ocr.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=OpenThai OCR
+Name=Arunlab OCR
 Comment=อ่านข้อความภาษาไทยจากภาพและ PDF · แก้ไข PDF (by arthit.f)
-Exec="$DEST/OpenThaiOCR" %F
+Exec="$DEST/ArunlabOCR" %F
 Icon=$DEST/_internal/assets/app_icon.png
 Terminal=false
 Categories=Office;Graphics;
 MimeType=application/pdf;image/png;image/jpeg;image/tiff;
 EOF
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
-echo "ติดตั้งเสร็จแล้ว — หา 'OpenThai OCR' ในเมนูโปรแกรม หรือพิมพ์ openthaiocr ใน Terminal"
+echo "ติดตั้งเสร็จแล้ว — หา 'Arunlab OCR' ในเมนูโปรแกรม หรือพิมพ์ arunlab-ocr ใน Terminal"
 command -v xclip >/dev/null 2>&1 || command -v wl-paste >/dev/null 2>&1 || \
   echo "หมายเหตุ: ถ้าจะใช้ 'วางภาพหน้าจอ' ให้ติดตั้ง xclip (sudo apt install xclip) หรือ wl-clipboard"
 fc-list :lang=th 2>/dev/null | grep -q . || \
@@ -107,32 +108,32 @@ fc-list :lang=th 2>/dev/null | grep -q . || \
 INSTALL
 
 # ---- ลดขนาด: OpenVINO ใช้แค่ CPU -> ตัดไดรเวอร์ NPU/GPU และตัวแปลงโมเดล TensorFlow/PyTorch/Paddle/JAX/GGUF (~175 MB)
-OVD="dist/OpenThaiOCR/_internal/openvino"
+OVD="dist/ArunlabOCR/_internal/openvino"
 rm -f "$OVD"/libs/libopenvino_intel_npu_* "$OVD"/libs/libopenvino_intel_gpu_plugin* "$OVD"/libs/cache.json \
       "$OVD"/libs/libopenvino_tensorflow_frontend* "$OVD"/libs/libopenvino_tensorflow_lite_frontend* \
       "$OVD"/libs/libopenvino_pytorch_frontend* "$OVD"/libs/libopenvino_paddle_frontend* \
       "$OVD"/libs/libopenvino_jax_frontend* "$OVD"/libs/libopenvino_gguf_frontend*
 rm -rf "$OVD"/frontend/pytorch "$OVD"/frontend/tensorflow "$OVD"/frontend/paddle "$OVD"/frontend/jax
-find dist/OpenThaiOCR \( -name 'libopenvino_intel_npu_*' -o -name 'libopenvino_intel_gpu_plugin*' \
+find dist/ArunlabOCR \( -name 'libopenvino_intel_npu_*' -o -name 'libopenvino_intel_gpu_plugin*' \
      -o -name 'libopenvino_*tensorflow*frontend*' -o -name 'libopenvino_pytorch_frontend*' \
      -o -name 'libopenvino_paddle_frontend*' -o -name 'libopenvino_jax_frontend*' -o -name 'libopenvino_gguf_frontend*' \) \
      -print -delete
-rm -rf dist/OpenThaiOCR/_internal/pymupdf/layout  # โมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF ที่โปรแกรมไม่ใช้
-rm -f dist/OpenThaiOCR/_internal/cv2/opencv_videoio_ffmpeg* 2>/dev/null || true
+rm -rf dist/ArunlabOCR/_internal/pymupdf/layout  # โมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF ที่โปรแกรมไม่ใช้
+rm -f dist/ArunlabOCR/_internal/cv2/opencv_videoio_ffmpeg* 2>/dev/null || true
 
-cat > dist/OpenThaiOCR/uninstall.sh <<'UNINSTALL'
+cat > dist/ArunlabOCR/uninstall.sh <<'UNINSTALL'
 #!/bin/bash
-rm -rf "$HOME/.local/share/OpenThaiOCR" "$HOME/.local/bin/openthaiocr" "$HOME/.local/share/applications/openthaiocr.desktop"
-echo "ลบ OpenThai OCR แล้ว"
+rm -rf "$HOME/.local/share/ArunlabOCR" "$HOME/.local/bin/arunlab-ocr" "$HOME/.local/share/applications/arunlab-ocr.desktop"
+echo "ลบ Arunlab OCR แล้ว"
 UNINSTALL
-chmod +x dist/OpenThaiOCR/install.sh dist/OpenThaiOCR/uninstall.sh
+chmod +x dist/ArunlabOCR/install.sh dist/ArunlabOCR/uninstall.sh
 
-rm -f dist/OpenThaiOCR_linux_x64.tar.gz
-tar -C dist -czf dist/OpenThaiOCR_linux_x64.tar.gz OpenThaiOCR
+rm -f dist/ArunlabOCR_linux_x64.tar.gz
+tar -C dist -czf dist/ArunlabOCR_linux_x64.tar.gz ArunlabOCR
 
 echo
-echo "ขนาดโปรแกรม: $(du -sh dist/OpenThaiOCR | cut -f1)   tar.gz: $(du -sh dist/OpenThaiOCR_linux_x64.tar.gz | cut -f1)"
+echo "ขนาดโปรแกรม: $(du -sh dist/ArunlabOCR | cut -f1)   tar.gz: $(du -sh dist/ArunlabOCR_linux_x64.tar.gz | cut -f1)"
 echo "=========================================================="
-echo "  เสร็จแล้ว!  ไฟล์แจก: dist/OpenThaiOCR_linux_x64.tar.gz"
-echo "  ผู้ใช้: แตกไฟล์ แล้วรัน  bash OpenThaiOCR/install.sh"
+echo "  เสร็จแล้ว!  ไฟล์แจก: dist/ArunlabOCR_linux_x64.tar.gz"
+echo "  ผู้ใช้: แตกไฟล์ แล้วรัน  bash ArunlabOCR/install.sh"
 echo "=========================================================="

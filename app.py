@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-OpenThai OCR - โปรแกรมแปลง PDF/รูปสแกน เป็นข้อความภาษาไทย (ออฟไลน์)
+Arunlab OCR - โปรแกรมแปลง PDF/รูปสแกน เป็นข้อความภาษาไทย (ออฟไลน์)
 ใช้โมเดล iapp/OpenThai2.0-OCR-Text (Apache-2.0)
 - ลากไฟล์มาวางในหน้าต่าง หรือบนไอคอนโปรแกรม
 - กด Ctrl+V (Mac: Cmd+V) เพื่อวางภาพหน้าจอแล้วอ่านทันที
@@ -22,8 +22,8 @@ def main():
 
     import ocr_core
 
-    APP = "OpenThai OCR"
-    VERSION = "1.8.2"
+    APP = "Arunlab OCR"
+    VERSION = "1.9.0"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
@@ -702,7 +702,7 @@ def main():
 
 def selftest(out_path: str) -> int:
     """ใช้ตอน build บน GitHub: สร้างภาพข้อความเยอรมัน/ดัตช์ และภาษาไทย แล้ว OCR ด้วยโมเดลที่ฝังมากับโปรแกรม
-    เปิดด้วยตัวแปรแวดล้อม OPENTHAIOCR_SELFTEST=<ไฟล์ผลลัพธ์>"""
+    เปิดด้วยตัวแปรแวดล้อม ARUNLAB_OCR_SELFTEST=<ไฟล์ผลลัพธ์>"""
     import ocr_core
     from PIL import Image, ImageDraw, ImageFont
 
@@ -753,7 +753,7 @@ def selftest(out_path: str) -> int:
         ok &= all(files.values())
         report.append(f"{'OK ' if all(files.values()) else 'MISS'} model files {files}")
         report.append(f"INFO backend={ocr_core.OCR_BACKEND_USED}")
-        want_be = os.environ.get("OPENTHAIOCR_EXPECT_BACKEND", "")
+        want_be = os.environ.get("ARUNLAB_OCR_EXPECT_BACKEND", "")
         if want_be and ocr_core.OCR_BACKEND_USED != want_be:  # build ตัดไฟล์ OpenVINO ออก ต้องยังใช้งานได้จริง
             ok = False
             report.append(f"MISS backend {ocr_core.OCR_BACKEND_USED} (ต้องเป็น {want_be})")
@@ -847,6 +847,6 @@ def selftest(out_path: str) -> int:
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # จำเป็นสำหรับ exe ที่ใช้หลาย process
-    if os.environ.get("OPENTHAIOCR_SELFTEST"):
-        sys.exit(selftest(os.environ["OPENTHAIOCR_SELFTEST"]))
+    if os.environ.get("ARUNLAB_OCR_SELFTEST"):
+        sys.exit(selftest(os.environ["ARUNLAB_OCR_SELFTEST"]))
     main()

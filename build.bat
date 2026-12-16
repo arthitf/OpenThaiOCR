@@ -2,10 +2,10 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title Build OpenThai OCR
+title Build Arunlab OCR
 
 echo ==========================================================
-echo   สร้างโปรแกรม OpenThai OCR (.exe) สำหรับ Windows
+echo   สร้างโปรแกรม Arunlab OCR (.exe) สำหรับ Windows
 echo   ต้องต่ออินเทอร์เน็ตครั้งแรกเพื่อโหลดไลบรารีและโมเดล
 echo ==========================================================
 echo.
@@ -51,7 +51,7 @@ rem ---- 4) สร้าง exe (แบบโฟลเดอร์ เปิด�
 echo.
 echo [4/4] กำลังสร้าง exe...
 "%VPY%" -m PyInstaller --noconfirm --clean --onedir --windowed ^
-  --name OpenThaiOCR ^
+  --name ArunlabOCR ^
   --version-file version_info.txt ^
   --icon app_icon.ico ^
   --add-data "app_icon.png;assets" ^
@@ -97,22 +97,22 @@ echo [4/4] กำลังสร้าง exe...
   --add-data "model\dewarp\inference.onnx;model\dewarp" ^
   app.py || goto :fail
 
-copy /y "README_TH.txt" "dist\OpenThaiOCR\" >nul 2>&1
+copy /y "README_TH.txt" "dist\ArunlabOCR\" >nul 2>&1
 
 rem ---- ลดขนาด: ตัดส่วนอ่านวิดีโอของ OpenCV ที่โปรแกรมนี้ไม่ใช้
-del /q "dist\OpenThaiOCR\_internal\cv2\opencv_videoio_ffmpeg*.dll" >nul 2>&1
+del /q "dist\ArunlabOCR\_internal\cv2\opencv_videoio_ffmpeg*.dll" >nul 2>&1
 rem ---- size: OpenVINO runs on CPU only -> drop NPU/GPU plugins and TF/PyTorch/Paddle/JAX/GGUF frontends,
 rem      plus PyMuPDF layout models (unused). Search the whole folder (PyInstaller may place copies elsewhere).
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\trim_win.ps1 "dist\OpenThaiOCR"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\trim_win.ps1 "dist\ArunlabOCR"
 
 echo.
 echo ---- ไฟล์ที่ใหญ่ที่สุด 12 อันดับ ----
-powershell -NoProfile -Command "Get-ChildItem 'dist\OpenThaiOCR' -Recurse -File | Sort-Object Length -Descending | Select-Object -First 12 @{n='MB';e={[math]::Round($_.Length/1MB,1)}},Name | Format-Table -AutoSize"
-powershell -NoProfile -Command "$s=(Get-ChildItem 'dist\OpenThaiOCR' -Recurse -File | Measure-Object Length -Sum).Sum/1MB; 'Folder size: {0:N0} MB' -f $s"
+powershell -NoProfile -Command "Get-ChildItem 'dist\ArunlabOCR' -Recurse -File | Sort-Object Length -Descending | Select-Object -First 12 @{n='MB';e={[math]::Round($_.Length/1MB,1)}},Name | Format-Table -AutoSize"
+powershell -NoProfile -Command "$s=(Get-ChildItem 'dist\ArunlabOCR' -Recurse -File | Measure-Object Length -Sum).Sum/1MB; 'Folder size: {0:N0} MB' -f $s"
 
 echo.
 echo ---- สร้างไฟล์ zip สำหรับแจก ----
-powershell -NoProfile -Command "Compress-Archive -Path 'dist\OpenThaiOCR' -DestinationPath 'dist\OpenThaiOCR_win.zip' -Force; 'Zip size: {0:N0} MB' -f ((Get-Item 'dist\OpenThaiOCR_win.zip').Length/1MB)"
+powershell -NoProfile -Command "Compress-Archive -Path 'dist\ArunlabOCR' -DestinationPath 'dist\ArunlabOCR_win.zip' -Force; 'Zip size: {0:N0} MB' -f ((Get-Item 'dist\ArunlabOCR_win.zip').Length/1MB)"
 
 echo.
 echo ---- สร้างตัวติดตั้ง (Setup.exe) ----
@@ -126,14 +126,14 @@ if not defined ISCC (
   goto :done
 )
 "%ISCC%" /Q setup.iss || goto :fail
-echo   ได้ตัวติดตั้งแล้ว: dist\OpenThaiOCR_Setup_v*.exe
+echo   ได้ตัวติดตั้งแล้ว: dist\ArunlabOCR_Setup_v*.exe
 
 :done
 echo.
 echo ==========================================================
-echo   เสร็จแล้ว!  โปรแกรมอยู่ที่  dist\OpenThaiOCR\OpenThaiOCR.exe
-echo   ไฟล์ zip สำหรับแจก:        dist\OpenThaiOCR_win.zip
-if defined ISCC echo   ตัวติดตั้งสำหรับแจก:       dist\OpenThaiOCR_Setup_v*.exe
+echo   เสร็จแล้ว!  โปรแกรมอยู่ที่  dist\ArunlabOCR\ArunlabOCR.exe
+echo   ไฟล์ zip สำหรับแจก:        dist\ArunlabOCR_win.zip
+if defined ISCC echo   ตัวติดตั้งสำหรับแจก:       dist\ArunlabOCR_Setup_v*.exe
 echo ==========================================================
 if defined CI exit /b 0
 explorer "dist"

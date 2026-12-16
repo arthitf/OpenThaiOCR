@@ -466,7 +466,7 @@ def write_docx(res: Result, out: Path, stamps: bool = True):
     cp = doc.core_properties
     cp.created = now
     cp.modified = now
-    cp.author = cp.last_modified_by = "OpenThai Transcribe"
+    cp.author = cp.last_modified_by = "Arunlab Transcribe"
     cp.title = _XML_BAD.sub("", res.path.stem)[:250]
     cp.revision = 1
     doc.save(out)

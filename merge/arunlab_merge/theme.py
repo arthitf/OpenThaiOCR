@@ -1,4 +1,4 @@
-"""ธีมหน้าตา (สว่าง / มืด / ตามระบบ) — สีชุดเดียวกับ OpenThai OCR และ OpenThai ถอดเสียง"""
+"""ธีมหน้าตา (สว่าง / มืด / ตามระบบ) — สีชุดเดียวกับ Arunlab OCR และ Arunlab ถอดเสียง"""
 from __future__ import annotations
 
 import os
@@ -85,7 +85,7 @@ _ICONS: dict = {}
 def _make_icons() -> dict:
     """วาดไอคอนเล็ก ๆ (เครื่องหมายถูก / ลูกศร) ตามสีธีม เก็บไว้ในโฟลเดอร์ชั่วคราว"""
     key = "dark" if is_dark() else "light"
-    d = os.path.join(tempfile.gettempdir(), f"openthai_merge_ui_{key}")
+    d = os.path.join(tempfile.gettempdir(), f"arunlab_merge_ui_{key}")
     os.makedirs(d, exist_ok=True)
     out = {}
 

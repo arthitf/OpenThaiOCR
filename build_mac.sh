@@ -1,11 +1,11 @@
 #!/bin/bash
-# สร้างโปรแกรม OpenThai OCR สำหรับ Mac ชิป M (Apple Silicon)
+# สร้างโปรแกรม Arunlab OCR สำหรับ Mac ชิป M (Apple Silicon)
 # วิธีใช้: เปิด Terminal ในโฟลเดอร์นี้ แล้วพิมพ์   bash build_mac.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "=========================================================="
-echo "  สร้างโปรแกรม OpenThai OCR (.app) สำหรับ Mac ชิป M"
+echo "  สร้างโปรแกรม Arunlab OCR (.app) สำหรับ Mac ชิป M"
 echo "=========================================================="
 
 # ---- 1) หา Python ที่มี Tkinter (แนะนำ Python 3.12 จาก python.org)
@@ -56,8 +56,8 @@ rm -rf "$OVLIBS"/../frontend/pytorch "$OVLIBS"/../frontend/tensorflow "$OVLIBS"/
 # โมเดลวิเคราะห์หน้ากระดาษของ PyMuPDF (pymupdf/layout ~50 MB) โปรแกรมไม่ใช้
 rm -rf "$("$VPY" -c "import pymupdf, pathlib; print(pathlib.Path(pymupdf.__file__).parent / 'layout')")"
 "$VPY" -m PyInstaller --noconfirm --clean --onedir --windowed \
-  --name OpenThaiOCR \
-  --osx-bundle-identifier com.arthitf.openthaiocr \
+  --name ArunlabOCR \
+  --osx-bundle-identifier com.arthitf.arunlab-ocr \
   --icon app_icon.icns \
   --add-data "app_icon.png:assets" \
   --paths model \
@@ -89,22 +89,22 @@ rm -rf "$("$VPY" -c "import pymupdf, pathlib; print(pathlib.Path(pymupdf.__file_
   app.py
 
 # zip สำหรับแจก (ใช้ ditto เพื่อให้ .app ไม่เสีย)
-rm -f dist/OpenThaiOCR_mac.zip
-ditto -c -k --keepParent dist/OpenThaiOCR.app dist/OpenThaiOCR_mac.zip
+rm -f dist/ArunlabOCR_mac.zip
+ditto -c -k --keepParent dist/ArunlabOCR.app dist/ArunlabOCR_mac.zip
 cp README_TH.txt dist/ 2>/dev/null || true
 
-# ตัวติดตั้งแบบ .dmg (เปิดแล้วลาก OpenThai OCR ไปใส่ Applications)
-rm -rf dist/dmg dist/OpenThaiOCR_mac.dmg
+# ตัวติดตั้งแบบ .dmg (เปิดแล้วลาก Arunlab OCR ไปใส่ Applications)
+rm -rf dist/dmg dist/ArunlabOCR_mac.dmg
 mkdir -p dist/dmg
-ditto dist/OpenThaiOCR.app "dist/dmg/OpenThai OCR.app"
+ditto dist/ArunlabOCR.app "dist/dmg/Arunlab OCR.app"
 ln -s /Applications dist/dmg/Applications
-hdiutil create -volname "OpenThai OCR" -srcfolder dist/dmg -ov -format UDZO dist/OpenThaiOCR_mac.dmg >/dev/null
+hdiutil create -volname "Arunlab OCR" -srcfolder dist/dmg -ov -format UDZO dist/ArunlabOCR_mac.dmg >/dev/null
 rm -rf dist/dmg
 
 echo
-echo "ขนาด .app: $(du -sh dist/OpenThaiOCR.app | cut -f1)   zip: $(du -sh dist/OpenThaiOCR_mac.zip | cut -f1)   dmg: $(du -sh dist/OpenThaiOCR_mac.dmg | cut -f1)"
+echo "ขนาด .app: $(du -sh dist/ArunlabOCR.app | cut -f1)   zip: $(du -sh dist/ArunlabOCR_mac.zip | cut -f1)   dmg: $(du -sh dist/ArunlabOCR_mac.dmg | cut -f1)"
 echo "=========================================================="
-echo "  เสร็จแล้ว!  โปรแกรม: dist/OpenThaiOCR.app"
-echo "  ตัวติดตั้งสำหรับแจก: dist/OpenThaiOCR_mac.dmg"
+echo "  เสร็จแล้ว!  โปรแกรม: dist/ArunlabOCR.app"
+echo "  ตัวติดตั้งสำหรับแจก: dist/ArunlabOCR_mac.dmg"
 echo "=========================================================="
 [ -n "${CI:-}" ] || open dist

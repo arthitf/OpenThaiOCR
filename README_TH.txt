@@ -1,4 +1,4 @@
-OpenThai OCR — โปรแกรมแปลงเอกสารสแกนเป็นข้อความภาษาไทย (ออฟไลน์)
+Arunlab OCR — โปรแกรมแปลงเอกสารสแกนเป็นข้อความภาษาไทย (ออฟไลน์)
 =====================================================================
 
 ใช้โมเดล iapp/OpenThai2.2-OCR-Text v2.2.1 (Apache-2.0) ของ iApp Technology
@@ -11,17 +11,17 @@ OpenThai OCR — โปรแกรมแปลงเอกสารสแกน
 ---------------------------------------------------------------------
 1. ติดตั้ง Python 3.12 จาก https://www.python.org/downloads/
    ตอนติดตั้งให้ติ๊ก "Add python.exe to PATH"
-2. แตก zip นี้ไว้ในโฟลเดอร์ที่ชื่อเป็นภาษาอังกฤษ ไม่มีเว้นวรรค เช่น  C:\OpenThaiOCR-App
+2. แตก zip นี้ไว้ในโฟลเดอร์ที่ชื่อเป็นภาษาอังกฤษ ไม่มีเว้นวรรค เช่น  C:\ArunlabOCR-App
 3. ดับเบิลคลิก build.bat แล้วรอ (ครั้งแรกประมาณ 5–10 นาที)
-4. ได้โปรแกรมที่  dist\OpenThaiOCR\OpenThaiOCR.exe
+4. ได้โปรแกรมที่  dist\ArunlabOCR\ArunlabOCR.exe
 
 ตัวติดตั้ง (Setup.exe): ถ้าเครื่องมี Inno Setup 6 (https://jrsoftware.org/isdl.php)
-build.bat จะสร้าง dist\OpenThaiOCR_Setup_v1.2.exe ให้ด้วย
+build.bat จะสร้าง dist\ArunlabOCR_Setup_v1.2.exe ให้ด้วย
   - ดับเบิลคลิกติดตั้งได้เลย ไม่ต้องเป็น admin
-  - มีไอคอนใน Start menu / Desktop, เมนูคลิกขวา "อ่านด้วย OpenThai OCR" และถอนการติดตั้งได้จาก Settings > Apps
+  - มีไอคอนใน Start menu / Desktop, เมนูคลิกขวา "อ่านด้วย Arunlab OCR" และถอนการติดตั้งได้จาก Settings > Apps
 
-แจกให้คนอื่นใช้: ส่งไฟล์ Setup.exe หรือ zip ทั้งโฟลเดอร์ dist\OpenThaiOCR ส่งไป
-เครื่องปลายทางแตก zip แล้วดับเบิลคลิก OpenThaiOCR.exe ได้เลย ไม่ต้องติดตั้ง Python
+แจกให้คนอื่นใช้: ส่งไฟล์ Setup.exe หรือ zip ทั้งโฟลเดอร์ dist\ArunlabOCR ส่งไป
+เครื่องปลายทางแตก zip แล้วดับเบิลคลิก ArunlabOCR.exe ได้เลย ไม่ต้องติดตั้ง Python
 (ต้องส่งทั้งโฟลเดอร์ ส่งแค่ไฟล์ .exe ไฟล์เดียวจะเปิดไม่ได้)
 
 
@@ -29,21 +29,21 @@ build.bat จะสร้าง dist\OpenThaiOCR_Setup_v1.2.exe ให้ด้�
 ---------------------------------------------------------------------
 1. ติดตั้ง Python 3.12 จาก https://www.python.org/downloads/macos/
 2. เปิด Terminal ในโฟลเดอร์นี้ แล้วพิมพ์   bash build_mac.sh
-3. ได้โปรแกรมที่  dist/OpenThaiOCR.app  และตัวติดตั้ง  dist/OpenThaiOCR_mac.dmg
-   (เปิด .dmg แล้วลาก OpenThai OCR ไปใส่โฟลเดอร์ Applications)
+3. ได้โปรแกรมที่  dist/ArunlabOCR.app  และตัวติดตั้ง  dist/ArunlabOCR_mac.dmg
+   (เปิด .dmg แล้วลาก Arunlab OCR ไปใส่โฟลเดอร์ Applications)
 
 เปิดครั้งแรกบน Mac: macOS จะบล็อกเพราะโปรแกรมไม่ได้ลงทะเบียนกับ Apple
-  ให้คลิกขวาที่ OpenThaiOCR.app > Open > Open
+  ให้คลิกขวาที่ ArunlabOCR.app > Open > Open
   ถ้ายังไม่ได้ ไปที่ System Settings > Privacy & Security > กด Open Anyway
 
 
 Linux (Ubuntu 22.04+ / Debian 12+ / Fedora 36+ / Mint 21+)
 ---------------------------------------------------------------------
 ติดตั้งจากไฟล์ที่ build แล้ว:
-1. แตกไฟล์      tar -xzf OpenThaiOCR_linux_x64.tar.gz
-2. ติดตั้ง        bash OpenThaiOCR/install.sh
-   (ไม่ต้อง sudo — จะมี "OpenThai OCR" ในเมนูโปรแกรม และคำสั่ง openthaiocr)
-3. ถอนการติดตั้ง  bash ~/.local/share/OpenThaiOCR/uninstall.sh
+1. แตกไฟล์      tar -xzf ArunlabOCR_linux_x64.tar.gz
+2. ติดตั้ง        bash ArunlabOCR/install.sh
+   (ไม่ต้อง sudo — จะมี "Arunlab OCR" ในเมนูโปรแกรม และคำสั่ง arunlab-ocr)
+3. ถอนการติดตั้ง  bash ~/.local/share/ArunlabOCR/uninstall.sh
 แนะนำติดตั้งเพิ่ม:  sudo apt install fonts-thai-tlwg xclip
    - fonts-thai-tlwg = ฟอนต์ไทย (ถ้ามี TH Sarabun New ให้วางไว้ที่ ~/.local/share/fonts)
    - xclip = ใช้ปุ่ม "วางภาพหน้าจอ" (ถ้าใช้ Wayland ติดตั้ง wl-clipboard แทน)
@@ -53,14 +53,14 @@ Linux (Ubuntu 22.04+ / Debian 12+ / Fedora 36+ / Mint 21+)
 สร้างบนคลาวด์ GitHub (ไม่ต้องมีเครื่อง Mac)
 ---------------------------------------------------------------------
 อัปโหลดโฟลเดอร์นี้ขึ้น GitHub (รวมโฟลเดอร์ .github) แล้วไปที่แท็บ Actions
-> Build OpenThai OCR > Run workflow  รอประมาณ 10 นาที
-จะได้ทั้ง OpenThaiOCR_win, OpenThaiOCR_mac และ OpenThaiOCR_linux_x64 ให้ดาวน์โหลดในหัวข้อ Artifacts
+> Build Arunlab OCR > Run workflow  รอประมาณ 10 นาที
+จะได้ทั้ง ArunlabOCR_win, ArunlabOCR_mac และ ArunlabOCR_linux_x64 ให้ดาวน์โหลดในหัวข้อ Artifacts
 
 
 วิธีใช้
 ---------------------------------------------------------------------
 1. เพิ่มไฟล์ หรือเพิ่มทั้งโฟลเดอร์ (รองรับ PDF, JPG, PNG, TIFF หลายหน้า, BMP, WEBP)
-   หรือลากไฟล์มาวางในหน้าต่างโปรแกรม / บนไอคอน OpenThaiOCR.exe
+   หรือลากไฟล์มาวางในหน้าต่างโปรแกรม / บนไอคอน ArunlabOCR.exe
 2. เลือกผลลัพธ์ที่ต้องการ
    - PDF ค้นหาข้อความได้ : หน้าตาเหมือนต้นฉบับทุกอย่าง แต่กด Ctrl+F ค้นหา / คัดลอกข้อความได้
                            ชื่อไฟล์ลงท้ายด้วย _ocr.pdf
@@ -84,6 +84,11 @@ Linux (Ubuntu 22.04+ / Debian 12+ / Fedora 36+ / Mint 21+)
   เอกสารปนไทยกับเยอรมันในหน้าเดียว: เลือกภาษาที่มีมากกว่า (อีกภาษาจะอ่านผิด)
 
 
+ใหม่ใน v1.9.0
+---------------------------------------------------------------------
+- เปลี่ยนชื่อโปรแกรมจาก OpenThai เป็น Arunlab (คำว่า OpenThai เป็นเครื่องหมายการค้าของ iApp Technology
+  ซึ่งเป็นผู้พัฒนาโมเดลที่โปรแกรมนี้ใช้) ค่าที่ตั้งไว้เดิมย้ายมาให้อัตโนมัติ ติดตั้งทับรุ่นเดิมได้เลย
+
 ใหม่ใน v1.8.2
 ---------------------------------------------------------------------
 - ตัวติดตั้งเล็กลง: ตัดส่วนของ OpenVINO ที่โปรแกรมไม่ได้ใช้ (ไดรเวอร์การ์ดจอ/NPU ของ Intel และตัวแปลงโมเดล
@@ -98,7 +103,7 @@ Linux (Ubuntu 22.04+ / Debian 12+ / Fedora 36+ / Mint 21+)
 
 ใหม่ใน v1.8.0
 ---------------------------------------------------------------------
-- หน้าตาโปรแกรมใหม่ ชุดสีเดียวกับโปรแกรม OpenThai ถอดเสียง
+- หน้าตาโปรแกรมใหม่ ชุดสีเดียวกับโปรแกรม Arunlab ถอดเสียง
   · แถบหัวโปรแกรมมีไอคอน และปุ่มเลือกธีม สว่าง / มืด / ตามระบบ (จำค่าไว้ให้)
   · หน้าแปลงไฟล์จัดเป็น 2 คอลัมน์ ซ้าย = รายการไฟล์และปุ่มเริ่ม  ขวา = ตัวเลือกการบันทึกและตั้งค่า
   · ใช้ฟอนต์ไทยของระบบ (Leelawadee UI / Thonburi / Noto Sans Thai)

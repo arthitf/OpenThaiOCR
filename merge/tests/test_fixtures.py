@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from openthai_merge import engine as E
+from arunlab_merge import engine as E
 
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 

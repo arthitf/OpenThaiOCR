@@ -1,4 +1,4 @@
-# นโยบายความเป็นส่วนตัว — OpenThai Merge (OpenThai จับคู่ข้อมูล)
+# นโยบายความเป็นส่วนตัว — Arunlab Merge (Arunlab จับคู่ข้อมูล)
 
 ปรับปรุงล่าสุด: 15 ธันวาคม 2569
 
@@ -7,11 +7,11 @@
 - โปรแกรมไม่เชื่อมต่ออินเทอร์เน็ตเพื่อประมวลผลข้อมูล
 - ค่าที่ผู้ใช้ตั้งไว้ (ธีม ขนาดหน้าต่าง รายการไฟล์ล่าสุด แม่แบบ) เก็บไว้ในเครื่องของผู้ใช้เท่านั้น
 - รหัสผ่านและรหัสลับที่ใช้ปกป้องข้อมูลไม่ถูกบันทึกที่ใดเลย
-- ติดต่อหรือแจ้งปัญหา: https://github.com/arthitf/OpenThaiOCR/issues
+- ติดต่อหรือแจ้งปัญหา: https://github.com/arthitf/arunlab/issues
 
 ## Privacy Policy (English)
 
-OpenThai Merge runs entirely on your computer. Files you open, match and save never leave your device.
+Arunlab Merge runs entirely on your computer. Files you open, match and save never leave your device.
 The app does not collect, transmit or sell personal data, has no ads, no analytics or tracking, and needs no account.
 Settings (theme, window size, recent files, templates) are stored locally only. Passwords and secrets used for the
-data-protection feature are never stored. Contact: https://github.com/arthitf/OpenThaiOCR/issues
+data-protection feature are never stored. Contact: https://github.com/arthitf/arunlab/issues

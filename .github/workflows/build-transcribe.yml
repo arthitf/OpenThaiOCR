@@ -1,9 +1,11 @@
-# สร้างโปรแกรม OpenThai ถอดเสียง (Windows, Mac ชิป M, Linux)
-# วิธีใช้: แท็บ Actions > Build OpenThai Transcribe > Run workflow  แล้วโหลดจาก Artifacts
-name: Build OpenThai Transcribe
+# สร้างโปรแกรม Arunlab ถอดเสียง (Windows, Mac ชิป M, Linux)
+# วิธีใช้: แท็บ Actions > Build Arunlab Transcribe > Run workflow  แล้วโหลดจาก Artifacts
+name: Build Arunlab Transcribe
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["transcribe-v*"]
 
 defaults:
   run:
@@ -28,19 +30,19 @@ jobs:
           python build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiTranscribe_Setup_win
-          path: transcribe/dist/OpenThaiTranscribe_Setup_*.exe
+          name: ArunlabTranscribe_Setup_win
+          path: transcribe/dist/ArunlabTranscribe_Setup_*.exe
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiTranscribe_win
-          path: transcribe/dist/OpenThaiTranscribe_win.zip
+          name: ArunlabTranscribe_win
+          path: transcribe/dist/ArunlabTranscribe_win.zip
           compression-level: 0
       - name: Self-test (packaged exe)
         shell: pwsh
         run: |
-          $env:OPENTHAI_ASR_SELFTEST = "$PWD\st"
-          Start-Process -Wait -FilePath "dist\OpenThaiTranscribe\OpenThaiTranscribe.exe"
+          $env:ARUNLAB_ASR_SELFTEST = "$PWD\st"
+          Start-Process -Wait -FilePath "dist\ArunlabTranscribe\ArunlabTranscribe.exe"
           Get-Content st\selftest.txt
           if (-not (Select-String -Path st\selftest.txt -Pattern '^PASS' -Quiet)) { exit 1 }
 
@@ -58,8 +60,8 @@ jobs:
           python build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiTranscribe_mac_dmg
-          path: transcribe/dist/OpenThaiTranscribe_mac.dmg
+          name: ArunlabTranscribe_mac_dmg
+          path: transcribe/dist/ArunlabTranscribe_mac.dmg
           compression-level: 0
       - name: Thai speech sample (macOS voice Kanya)
         run: |
@@ -67,8 +69,8 @@ jobs:
           say -v Kanya -o speech.aiff "สวัสดีครับ วันนี้อากาศดีมาก เรามาประชุมเรื่องงบประมาณกัน" && ls -la speech.aiff || echo "no Thai voice"
       - name: Self-test (packaged app)
         run: |
-          if [ -f speech.aiff ]; then export OPENTHAI_ASR_SPEECH="$PWD/speech.aiff" OPENTHAI_ASR_EXPECT="สวัสดี,ประชุม"; fi
-          OPENTHAI_ASR_SELFTEST="$PWD/st" dist/OpenThaiTranscribe.app/Contents/MacOS/OpenThaiTranscribe || true
+          if [ -f speech.aiff ]; then export ARUNLAB_ASR_SPEECH="$PWD/speech.aiff" ARUNLAB_ASR_EXPECT="สวัสดี,ประชุม"; fi
+          ARUNLAB_ASR_SELFTEST="$PWD/st" dist/ArunlabTranscribe.app/Contents/MacOS/ArunlabTranscribe || true
           cat st/selftest.txt
           grep -q '^PASS' st/selftest.txt
 
@@ -88,19 +90,45 @@ jobs:
           python build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenThaiTranscribe_linux_x64
-          path: transcribe/dist/OpenThaiTranscribe_linux_x64.tar.gz
+          name: ArunlabTranscribe_linux_x64
+          path: transcribe/dist/ArunlabTranscribe_linux_x64.tar.gz
           compression-level: 0
       - name: Self-test (packaged app)
         run: |
-          espeak-ng -v th -s 140 -w speech.wav "สวัสดีครับ วันนี้อากาศดีมาก" && export OPENTHAI_ASR_SPEECH="$PWD/speech.wav" || true
-          OPENTHAI_ASR_SELFTEST="$PWD/st" dist/OpenThaiTranscribe/OpenThaiTranscribe || true
+          espeak-ng -v th -s 140 -w speech.wav "สวัสดีครับ วันนี้อากาศดีมาก" && export ARUNLAB_ASR_SPEECH="$PWD/speech.wav" || true
+          ARUNLAB_ASR_SELFTEST="$PWD/st" dist/ArunlabTranscribe/ArunlabTranscribe || true
           cat st/selftest.txt
           grep -q '^PASS' st/selftest.txt
       - name: Smoke test (open the app for 20s)
         run: |
           set +e
-          xvfb-run -a timeout 20 dist/OpenThaiTranscribe/OpenThaiTranscribe
+          xvfb-run -a timeout 20 dist/ArunlabTranscribe/ArunlabTranscribe
           code=$?
           echo "exit code $code (124 = still running after 20s = OK)"
           [ $code -eq 124 ]
+
+  release:
+    # ออก Release อัตโนมัติเมื่อ push tag transcribe-v<เลขรุ่น> เช่น transcribe-v1.2.0
+    # ลิงก์ดาวน์โหลดในหน้าเว็บ (docs/index.html) อ่านจาก Release ล่าสุดของแต่ละโปรแกรม
+    if: startsWith(github.ref, 'refs/tags/transcribe-v')
+    needs: [windows, mac-apple-silicon, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          V="${GITHUB_REF_NAME#transcribe-v}"
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "Arunlab ถอดเสียง $V" \
+            --notes "ดาวน์โหลดไฟล์ตามระบบของเครื่องด้านล่าง · คู่มือ: https://github.com/arthitf/arunlab"

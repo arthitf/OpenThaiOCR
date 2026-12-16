@@ -5,7 +5,7 @@ import openpyxl
 import polars as pl
 import pytest
 
-from openthai_merge import engine as E
+from arunlab_merge import engine as E
 
 
 def S(**cols):
@@ -209,7 +209,7 @@ def test_write_excel_roundtrip(tmp_path):
     assert rows[1][2] == 12.5 and rows[2][2] == 100
     assert rows[1][3] == dt.datetime(2026, 1, 5)
     assert ws.cell(3, 1).fill.fgColor.rgb.endswith("FDE2E1")
-    assert not os.path.exists(str(out) + ".tmp-openthai")
+    assert not os.path.exists(str(out) + ".tmp-arunlab")
 
 
 def test_write_csv_bom(tmp_path):
@@ -396,7 +396,7 @@ def test_excel_cancel_leaves_no_file(tmp_path):
     with pytest.raises(E.Cancelled):
         E.write_excel(r, str(out), E.summary_rows(r, st, "a", "b"), cancel=lambda: calls.append(1) or True)
     assert out.read_bytes() == b"old"
-    assert not os.path.exists(str(out) + ".tmp-openthai")
+    assert not os.path.exists(str(out) + ".tmp-arunlab")
 
 
 def test_estimate_and_row_limit():
@@ -538,7 +538,7 @@ def test_template_roundtrip():
 
 
 def test_protect_methods_and_decrypt(tmp_path):
-    from openthai_merge.protect import ProtectSpec, mask_value, Pseudonymizer
+    from arunlab_merge.protect import ProtectSpec, mask_value, Pseudonymizer
     assert mask_value("1-1001-00001-01-1") == "1-1001-xxxxx-xx-1"
     assert mask_value("นายสมชาย ใจดี") == "นาxxxxxx ใจxx"
     assert mask_value("0812345678").startswith("08") and "x" in mask_value("0812345678")

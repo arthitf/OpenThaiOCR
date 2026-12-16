@@ -1,4 +1,4 @@
-OpenThai จับคู่ข้อมูล (OpenThai Merge)
+Arunlab จับคู่ข้อมูล (Arunlab Merge)
 =====================================
 จับคู่และรวมข้อมูลจากไฟล์ Excel / CSV สองไฟล์ ทำงานออฟไลน์ ข้อมูลไม่ออกจากเครื่อง
 
@@ -24,8 +24,8 @@ OpenThai จับคู่ข้อมูล (OpenThai Merge)
 คู่มือฉบับเต็ม (มีภาพหน้าจอ): docs/MANUAL_TH.md
 
 ตรวจสอบตัวเองหลังติดตั้ง (สำหรับผู้ดูแลระบบ):
-  ตั้งตัวแปร OPENTHAI_MERGE_SELFTEST=<โฟลเดอร์> แล้วเปิดโปรแกรม จะได้ไฟล์ selftest.txt บรรทัดแรก PASS
+  ตั้งตัวแปร ARUNLAB_MERGE_SELFTEST=<โฟลเดอร์> แล้วเปิดโปรแกรม จะได้ไฟล์ selftest.txt บรรทัดแรก PASS
 
-รุ่น 1.1.0 · พัฒนาโดย arthit.f
+รุ่น 1.2.0 · พัฒนาโดย arthit.f
 ใช้ Polars (MIT), fastexcel/calamine (MIT), XlsxWriter (BSD-2), RapidFuzz (MIT),
 cryptography (Apache-2.0/BSD), Qt for Python / PySide6 (LGPL-3.0)

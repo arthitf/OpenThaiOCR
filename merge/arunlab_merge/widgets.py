@@ -261,7 +261,7 @@ def key_examples_html(kind: str, width: int = 0, samples=None) -> str:
 class HelpDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("คู่มือการใช้งาน — OpenThai จับคู่ข้อมูล")
+        self.setWindowTitle("คู่มือการใช้งาน — Arunlab จับคู่ข้อมูล")
         self.resize(820, 640)
         tb = QTextBrowser()
         tb.setOpenExternalLinks(False)

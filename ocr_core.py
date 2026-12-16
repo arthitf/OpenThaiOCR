@@ -213,7 +213,7 @@ def _make_line_ocr(LineOCR, mdir: str, threads: int, dewarp: bool):
     global OCR_BACKEND_USED
     pre = {"dewarp": bool(dewarp and dewarp_available())}
     order = ["openvino", "onnxruntime"] if _BACKEND in ("auto", "openvino") else ["onnxruntime"]
-    forced = os.environ.get("OPENTHAIOCR_BACKEND")
+    forced = os.environ.get("ARUNLAB_OCR_BACKEND")
     if forced in ("openvino", "onnxruntime"):
         order = [forced] + [b for b in order if b != forced]
     err = None
@@ -656,8 +656,8 @@ def write_docx(title: str, pages: list[dict], out: Path):
     cp = doc.core_properties
     cp.created = now
     cp.modified = now
-    cp.author = "OpenThai OCR"
-    cp.last_modified_by = "OpenThai OCR"
+    cp.author = "Arunlab OCR"
+    cp.last_modified_by = "Arunlab OCR"
     cp.title = _xml(title)[:250]
     cp.revision = 1
     doc.save(out)
