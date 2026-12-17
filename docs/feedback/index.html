@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แจ้งปัญหา / เสนอฟีเจอร์ — Arunlab</title>
+<meta name="description" content="แจ้งปัญหาหรือเสนอฟีเจอร์ของโปรแกรม Arunlab จับคู่ข้อมูล, Arunlab OCR และ Arunlab ถอดเสียง">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b3b3a;--mute:#5b7472;--teal:#0f766e;--bg:#f6fbfa;--line:#d7e9e6;--soft:#e6f4f1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Prompt","Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:24px 18px 48px}
+h1{font-size:26px;margin:10px 0 4px}
+.lead{color:var(--mute);margin:0 0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0}
+label{display:block;font-weight:500;margin:14px 0 6px}
+label small{font-weight:400;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:inline-block;padding:7px 16px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:15px;background:#fff}
+.seg input:checked+span{background:var(--teal);border-color:var(--teal);color:#fff}
+.seg input:focus-visible+span{outline:2px solid var(--teal);outline-offset:2px}
+select,input[type=text],input[type=email],textarea{width:100%;font:inherit;color:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:170px;resize:vertical}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--teal);border-color:var(--teal)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.warn{background:#fff8e1;border:1px solid #f3dc8f;border-radius:10px;padding:10px 14px;font-size:14px;margin-top:16px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:inherit;font-size:15px;padding:9px 20px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button.main{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:500}
+button:hover{border-color:var(--teal)}
+.msg{margin-top:14px;font-size:14.5px;color:var(--mute)}
+.msg.err{color:#b91c1c}
+.msg b{color:var(--ink)}
+a{color:var(--teal)}
+footer{margin-top:24px;font-size:13px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p style="margin:0;font-size:14px"><a href="../">← หน้าแรก Arunlab</a></p>
+<h1>แจ้งปัญหา / เสนอฟีเจอร์</h1>
+<p class="lead">เล่าสิ่งที่เจอหรือสิ่งที่อยากให้มี แล้วกดส่ง โปรแกรมอีเมลในเครื่องจะเปิดขึ้นพร้อมข้อความที่กรอกไว้ กดส่งได้เลย ไม่ต้องสมัครสมาชิก</p>
+
+<form class="card" id="f" novalidate>
+  <label>เรื่องที่จะแจ้ง</label>
+  <div class="seg">
+    <label style="margin:0"><input type="radio" name="kind" value="แจ้งปัญหา" checked><span>แจ้งปัญหา</span></label>
+    <label style="margin:0"><input type="radio" name="kind" value="เสนอฟีเจอร์"><span>เสนอฟีเจอร์</span></label>
+    <label style="margin:0"><input type="radio" name="kind" value="สอบถาม"><span>สอบถาม</span></label>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="app">โปรแกรม</label>
+      <select id="app">
+        <option>Arunlab จับคู่ข้อมูล</option>
+        <option>Arunlab OCR</option>
+        <option>Arunlab ถอดเสียง</option>
+        <option>หน้าเว็บ / คู่มือ</option>
+      </select>
+    </div>
+    <div>
+      <label for="os">ระบบ</label>
+      <select id="os">
+        <option>Windows</option>
+        <option>Mac</option>
+        <option>Linux</option>
+      </select>
+    </div>
+  </div>
+
+  <label for="ver">รุ่นโปรแกรม <small>(ไม่บังคับ ดูได้จากเมนู เกี่ยวกับ หรือแถบล่างของโปรแกรม เช่น 1.2.0)</small></label>
+  <input type="text" id="ver" maxlength="20" autocomplete="off">
+
+  <label for="detail">รายละเอียด</label>
+  <textarea id="detail" maxlength="3000" placeholder="เช่น ทำอะไรอยู่ กดปุ่มไหน แล้วเกิดอะไรขึ้น ข้อความแจ้งเตือนที่ขึ้น หรือฟีเจอร์ที่อยากให้มีและจะเอาไปใช้ทำอะไร"></textarea>
+
+  <label for="contact">อีเมลสำหรับติดต่อกลับ <small>(ไม่บังคับ)</small></label>
+  <input type="email" id="contact" maxlength="120" autocomplete="email">
+
+  <div class="warn">ห้ามใส่ข้อมูลส่วนบุคคลของผู้อื่น เช่น เลขเฉพาะ ชื่อ-ที่อยู่ผู้ป่วย และห้ามแนบไฟล์งานจริง ถ้าต้องการแสดงตัวอย่าง ให้ใช้ข้อมูลสมมติ</div>
+
+  <div class="btns">
+    <button type="submit" class="main">ส่งทางอีเมล</button>
+    <button type="button" id="copy">คัดลอกข้อความ</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+</form>
+
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="../">Arunlab</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a></footer>
+</div>
+<script>
+// ประกอบอีเมลตอนใช้งาน เพื่อลดการเก็บที่อยู่อีเมลโดยโปรแกรมเก็บสแปม
+const TO = ["arthit", "fischer"].join(".") + "@" + ["gmail", "com"].join(".");
+const $ = id => document.getElementById(id);
+const ua = navigator.userAgent;
+$("os").value = /Mac/i.test(ua) ? "Mac" : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? "Linux" : "Windows";
+try { const a = new URLSearchParams(location.search).get("app"); if (a) $("app").value = a; } catch (e) {}
+
+function compose() {
+  const kind = document.querySelector("input[name=kind]:checked").value;
+  const app = $("app").value, ver = $("ver").value.trim(), os = $("os").value;
+  const detail = $("detail").value.trim(), contact = $("contact").value.trim();
+  const subject = `[Arunlab] ${kind} · ${app}${ver ? " " + ver : ""}`;
+  const body = [`เรื่อง: ${kind}`, `โปรแกรม: ${app}${ver ? " รุ่น " + ver : ""}`, `ระบบ: ${os}`,
+                contact ? `ติดต่อกลับ: ${contact}` : null, "", "รายละเอียด:", detail].filter(x => x !== null).join("\n");
+  return { subject, body, detail };
+}
+function say(html, err) { $("msg").innerHTML = html; $("msg").className = "msg" + (err ? " err" : ""); }
+
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const m = compose();
+  if (m.detail.length < 5) { say("กรุณาเล่ารายละเอียดก่อนส่ง", true); $("detail").focus(); return; }
+  location.href = `mailto:${TO}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+  say(`ถ้าโปรแกรมอีเมลไม่เปิดขึ้นมา ให้กด <b>คัดลอกข้อความ</b> แล้วส่งไปที่ <b>${TO}</b> จาก Gmail หรืออีเมลที่ใช้อยู่ ขอบคุณที่ช่วยแจ้งครับ`);
+});
+$("copy").addEventListener("click", async () => {
+  const m = compose();
+  const text = `ถึง: ${TO}\nหัวเรื่อง: ${m.subject}\n\n${m.body}`;
+  try { await navigator.clipboard.writeText(text); say(`คัดลอกแล้ว นำไปวางในอีเมลถึง <b>${TO}</b> ได้เลย`); }
+  catch (e) { say(`คัดลอกไม่ได้ ให้ส่งอีเมลไปที่ <b>${TO}</b>`, true); }
+});
+</script>
+</body>
+</html>

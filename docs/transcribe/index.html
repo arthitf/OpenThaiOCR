@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คู่มือ Arunlab ถอดเสียง — ทำงานออฟไลน์ ข้อมูลไม่ออกจากเครื่อง</title>
+<meta name="description" content="ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / ซับไตเติล srt vtt ทำงานออฟไลน์ ฟรี Windows / Mac / Linux">
+<meta property="og:title" content="คู่มือ Arunlab ถอดเสียง">
+<meta property="og:description" content="ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / ซับไตเติล srt vtt">
+<meta property="og:image" content="https://arthitf.github.io/arunlab/transcribe/img/result.png">
+<meta property="og:url" content="https://arthitf.github.io/arunlab/transcribe/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b3b3a;--mute:#5b7472;--teal:#0f766e;--bg:#f6fbfa;--line:#d7e9e6;--soft:#e6f4f1}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Prompt","Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px 18px 56px}
+img.cover{width:100%;height:auto;border-radius:14px;display:block}
+h1{font-size:28px;line-height:1.35;margin:22px 0 4px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+img.appicon{width:44px;height:44px;border-radius:10px}
+.lead{color:var(--mute);margin:0 0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns a{text-decoration:none;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:#fff}
+.btns a.main{background:var(--teal);border-color:var(--teal);color:#fff}
+.btns a:hover{border-color:var(--teal)}
+.ver{font-size:13px;color:var(--mute);font-weight:400;margin-left:6px}
+.small{font-size:13.5px;color:var(--mute);margin:10px 0 0}
+nav.toc{columns:2;column-gap:28px;font-size:14.5px}
+@media(max-width:640px){nav.toc{columns:1}h1{font-size:23px}}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:2px 0;break-inside:avoid}
+nav.toc a b{color:var(--mute);font-weight:500;margin-right:6px}
+nav.toc a:hover{color:var(--teal)}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 22px 14px;margin:16px 0}
+h2{font-size:21px;margin:16px 0 8px}
+h2 b{color:var(--teal);font-weight:600;margin-right:8px}
+h3{font-size:17px;margin:18px 0 6px}
+a{color:var(--teal)}
+code{font:14px ui-monospace,Consolas,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre{background:var(--ink);color:#e9f6f3;padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.55}
+pre code{background:none;padding:0;color:inherit}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+section img{max-width:100%;height:auto;display:block;margin:12px 0;border:1px solid var(--line);border-radius:10px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.more .card{margin:0}
+.more h3{margin:0 0 2px}
+.more p{margin:0 0 10px;color:var(--mute);font-size:14.5px}
+.top{position:fixed;right:16px;bottom:16px;background:var(--teal);color:#fff;text-decoration:none;border-radius:999px;padding:6px 12px;font-size:14px;opacity:.9}
+footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="small" style="margin:0 0 10px"><a href="../">← หน้าแรก Arunlab</a></p>
+
+<h1><img src="img/icon.png" alt="" class="appicon">คู่มือ Arunlab ถอดเสียง<span class="ver" id="ver"></span></h1>
+<p class="lead">ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / ซับไตเติล srt vtt · ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
+
+<div class="card" id="download">
+  <div class="btns" id="dl" data-pre="transcribe-v" data-stem="ArunlabTranscribe" data-extra=''><a class="main" href="https://github.com/arthitf/arunlab/releases">ดาวน์โหลด</a></div>
+  <p class="small">Windows ใช้ตัวติดตั้ง (ถ้าขึ้น "Windows protected your PC" ให้กด More info แล้ว Run anyway) · Mac ครั้งแรกให้คลิกขวาที่โปรแกรมแล้วเลือก Open</p>
+</div>
+
+<div class="card"><nav class="toc"><a href="#s1"><b>1</b>ภาพรวมโปรแกรม</a><a href="#s2"><b>2</b>การติดตั้ง</a><a href="#s3"><b>3</b>หน้าจอหลัก</a><a href="#s4"><b>4</b>ขั้นตอนการใช้งาน</a><a href="#s5"><b>5</b>ดูผลและบันทึกทีละไฟล์</a><a href="#s6"><b>6</b>ชนิดไฟล์ผลลัพธ์</a><a href="#s7"><b>7</b>ข้อควรรู้และเคล็ดลับ</a><a href="#s8"><b>8</b>ปัญหาที่พบบ่อย</a><a href="#s9"><b>9</b>รุ่นและสัญญาอนุญาต</a></nav></div>
+
+<section id="s1"><h2><b>1</b>ภาพรวมโปรแกรม</h2><p>Arunlab ถอดเสียง แปลงเสียงพูดภาษาไทยจากไฟล์เสียงและวิดีโอเป็นข้อความ ทำงานในเครื่องทั้งหมด ไม่ต้องต่ออินเทอร์เน็ต ไม่ต้องมีการ์ดจอ ไฟล์เสียงไม่ถูกส่งออกนอกเครื่อง</p>
+<p>เหมาะกับงานเช่น</p>
+<ul>
+<li>ถอดเทปการประชุมเพื่อทำรายงานการประชุม</li>
+<li>ถอดบทสัมภาษณ์สำหรับงานวิจัยหรืองานสำรวจความพึงพอใจ</li>
+<li>ทำซับไตเติลภาษาไทยให้วิดีโอ (.srt / .vtt) สำหรับ YouTube หรือโปรแกรมตัดต่อ</li>
+<li>หาช่วงเวลาที่พูดเรื่องใดเรื่องหนึ่งในไฟล์เสียงยาว ๆ</li>
+</ul>
+<p>ใช้โมเดลถอดเสียง OpenThai2.1 ASR Edge ของ iApp Technology</p></section><section id="s2"><h2><b>2</b>การติดตั้ง</h2><p>ดาวน์โหลดได้จากหน้าเว็บ <a href="https://arthitf.github.io/arunlab/">arthitf.github.io/arunlab</a> ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม</p>
+<table>
+<thead>
+<tr>
+<th>ระบบ</th>
+<th>ไฟล์</th>
+<th>วิธีติดตั้ง</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 10/11 64 บิต</td>
+<td>ArunlabTranscribe_Setup_v1.2.0.exe (ประมาณ 185 MB)</td>
+<td>ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล</td>
+</tr>
+<tr>
+<td>Windows (ไม่ติดตั้ง)</td>
+<td>ArunlabTranscribe_win.zip</td>
+<td>แตกไฟล์ทั้งโฟลเดอร์ แล้วเปิดโปรแกรมในโฟลเดอร์</td>
+</tr>
+<tr>
+<td>Mac ชิป M (M1–M4)</td>
+<td>ArunlabTranscribe_mac.dmg</td>
+<td>เปิดไฟล์แล้วลากโปรแกรมไปที่ Applications</td>
+</tr>
+<tr>
+<td>Linux (Ubuntu 22.04 ขึ้นไป)</td>
+<td>ArunlabTranscribe_linux_x64.tar.gz</td>
+<td>แตกไฟล์ แล้วรัน install.sh ในโฟลเดอร์ (ไม่ต้อง sudo)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Windows อาจขึ้นหน้าจอ "Windows protected your PC" เพราะโปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล ให้กด More info &gt; Run anyway</li>
+<li>Mac ครั้งแรกให้คลิกขวาที่โปรแกรม &gt; Open เพื่อยืนยันการเปิด</li>
+<li>ติดตั้งรุ่นใหม่ทับรุ่นเดิมได้เลย</li>
+<li>เปิดโปรแกรมครั้งแรก แถบล่างจะขึ้น กำลังเตรียมโมเดล… รอจนขึ้น พร้อมใช้งาน แล้วจึงเริ่มถอดเสียง</li>
+</ul></section><section id="s3"><h2><b>3</b>หน้าจอหลัก</h2><p>หน้าจอมีส่วนเดียว ซ้ายคือไฟล์และตัวเลือก ขวาคือผลการถอดเสียง มุมขวาบนสลับธีม สว่าง / มืด / ตามระบบ ได้</p>
+<p><img loading="lazy" alt="หน้าจอหลักของ Arunlab ถอดเสียง หลังถอดเสียงไฟล์ประชุม แสดงข้อความแบบตามเวลา" src="img/result.png" /></p>
+<table>
+<thead>
+<tr>
+<th>ส่วน</th>
+<th>ใช้ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ช่องลากไฟล์</td>
+<td>ลากไฟล์หรือทั้งโฟลเดอร์มาวาง หรือคลิกเพื่อเลือกไฟล์</td>
+</tr>
+<tr>
+<td>รายการไฟล์</td>
+<td>ชื่อไฟล์ ความยาว สถานะ (รอ / กำลังถอด / เสร็จ) และแถบความคืบหน้าของแต่ละไฟล์ คลิกเพื่อดูข้อความ กด ✕ เพื่อเอาออก ล้าง = เอาออกทั้งหมด</td>
+</tr>
+<tr>
+<td>บันทึกเป็น</td>
+<td>เลือกชนิดไฟล์ผลลัพธ์ ใส่เวลากำกับ และที่เก็บไฟล์</td>
+</tr>
+<tr>
+<td>ปุ่มเริ่มถอดเสียง</td>
+<td>เริ่มถอดทุกไฟล์ที่ยังไม่เสร็จ กดอีกครั้งระหว่างทำงานเพื่อหยุด</td>
+</tr>
+<tr>
+<td>ผลการถอดเสียง</td>
+<td>ข้อความของไฟล์ที่เลือก สลับมุมมอง ข้อความ / ตามเวลา ได้</td>
+</tr>
+<tr>
+<td>แถบล่าง</td>
+<td>สถานะ ความคืบหน้ารวม และชื่อโมเดล</td>
+</tr>
+</tbody>
+</table></section><section id="s4"><h2><b>4</b>ขั้นตอนการใช้งาน</h2><ol>
+<li>ลากไฟล์เสียงหรือวิดีโอมาวาง หรือคลิกช่องด้านบนเพื่อเลือกไฟล์ (ลากทั้งโฟลเดอร์ก็ได้)</li>
+<li>ติ๊กชนิดไฟล์ผลลัพธ์ในหัวข้อ บันทึกเป็น</li>
+<li>กด เริ่มถอดเสียง</li>
+<li>ไฟล์ที่เสร็จจะขึ้น เสร็จ สีเขียว คลิกที่ไฟล์เพื่ออ่านข้อความ</li>
+<li>กด เปิดโฟลเดอร์ เพื่อดูไฟล์ที่บันทึกไว้</li>
+</ol>
+<p>ไฟล์ที่รองรับ</p>
+<ul>
+<li>เสียง: mp3 wav m4a aac flac ogg opus wma amr aiff และอื่น ๆ</li>
+<li>วิดีโอ: mp4 mov mkv avi webm wmv flv mpg ts 3gp และอื่น ๆ (โปรแกรมดึงเสียงจากวิดีโอให้เอง)</li>
+</ul>
+<p>ผลลัพธ์อยู่ในโฟลเดอร์ ถอดเสียง ข้างไฟล์ต้นฉบับ กด เปลี่ยน เพื่อเลือกที่เก็บเอง ถ้าไฟล์ชื่อเดิมเปิดค้างอยู่ใน Word โปรแกรมจะบันทึกเป็นชื่อใหม่ให้</p></section><section id="s5"><h2><b>5</b>ดูผลและบันทึกทีละไฟล์</h2><p><img loading="lazy" alt="มุมมองข้อความ แสดงผลการถอดเสียงแบบอ่านต่อเนื่อง" src="img/text.png" /></p>
+<ul>
+<li>ข้อความ = อ่านต่อเนื่อง เหมาะกับคัดลอกไปทำรายงาน</li>
+<li>ตามเวลา = บรรทัดสั้น ๆ มีเวลาเริ่มกำกับ เช่น 0:06 ใช้หาตำแหน่งในไฟล์เสียง</li>
+<li>ใต้ช่องข้อความ บอกความยาว จำนวนตัวอักษร และเวลาที่ใช้ถอดบนเครื่องนี้</li>
+<li>ปุ่ม คัดลอก คัดลอกตามมุมมองที่เลือก ปุ่ม .srt .vtt .txt Word บันทึกไฟล์นั้นทีละไฟล์ และเลือกที่เก็บเองได้</li>
+</ul></section><section id="s6"><h2><b>6</b>ชนิดไฟล์ผลลัพธ์</h2><table>
+<thead>
+<tr>
+<th>ตัวเลือก</th>
+<th>ได้ไฟล์</th>
+<th>ใช้ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Word</td>
+<td>ชื่อไฟล์.docx</td>
+<td>ฟอนต์ TH Sarabun New พร้อมเวลากำกับ แก้ไขต่อเป็นรายงานได้</td>
+</tr>
+<tr>
+<td>ข้อความ</td>
+<td>ชื่อไฟล์.txt</td>
+<td>ข้อความล้วน</td>
+</tr>
+<tr>
+<td>ซับ .srt</td>
+<td>ชื่อไฟล์.srt</td>
+<td>ซับไตเติลสำหรับ VLC โปรแกรมตัดต่อ และ YouTube</td>
+</tr>
+<tr>
+<td>ซับ .vtt</td>
+<td>ชื่อไฟล์.vtt</td>
+<td>ซับไตเติลสำหรับเว็บและ YouTube</td>
+</tr>
+</tbody>
+</table>
+<p>สวิตช์ ใส่เวลากำกับแต่ละช่วง ใส่เวลาแบบ [00:01:23] หน้าแต่ละช่วงในไฟล์ Word และ txt ปิดถ้าต้องการข้อความล้วน ไฟล์ซับไตเติลมีเวลาเสมอ</p></section><section id="s7"><h2><b>7</b>ข้อควรรู้และเคล็ดลับ</h2><ul>
+<li>เสียงยาวถูกตัดเป็นช่วงตามจังหวะเงียบ ช่วงละไม่เกิน 28 วินาที แต่ละช่วงมีเวลากำกับ</li>
+<li>ผลไม่มีวรรคตอน ตัวเลขออกมาเป็นคำอ่าน เช่น "หนึ่งพันสองร้อย" และไม่แยกว่าใครพูด</li>
+<li>ไมค์ที่อยู่ห่างผู้พูดหลายเมตร (เช่น ห้องประชุมใหญ่) จะถอดผิดมาก ควรวางไมค์หรือโทรศัพท์ใกล้ผู้พูด</li>
+<li>เสียงดนตรีหรือเสียงรบกวนดังจะทำให้ผิดมากขึ้น</li>
+<li>ควรตรวจทานชื่อคน ชื่อหน่วยงาน และตัวเลขก่อนนำไปใช้</li>
+</ul></section><section id="s8"><h2><b>8</b>ปัญหาที่พบบ่อย</h2><table>
+<thead>
+<tr>
+<th>อาการ</th>
+<th>วิธีแก้</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows ขึ้น "Windows protected your PC"</td>
+<td>กด More info &gt; Run anyway</td>
+</tr>
+<tr>
+<td>ไฟล์ขึ้น ไม่มีเสียง</td>
+<td>ไฟล์วิดีโอนั้นไม่มีแทร็กเสียง</td>
+</tr>
+<tr>
+<td>ไฟล์ขึ้น เปิดไม่ได้</td>
+<td>ไฟล์อาจไม่ใช่ไฟล์เสียง/วิดีโอ หรือไฟล์เสียหาย ลองเปิดด้วยโปรแกรมเล่นสื่อก่อน</td>
+</tr>
+<tr>
+<td>ข้อความผิดมาก</td>
+<td>ตรวจคุณภาพเสียง ระยะไมค์ และเสียงรบกวน</td>
+</tr>
+<tr>
+<td>เริ่มถอดเสียงไม่ได้หลังเปิดโปรแกรม</td>
+<td>รอให้แถบล่างขึ้น พร้อมใช้งาน ก่อน</td>
+</tr>
+</tbody>
+</table>
+<p>แจ้งปัญหาหรือเสนอฟีเจอร์ได้ที่ <a href="https://arthitf.github.io/arunlab/feedback/">แบบฟอร์มบนหน้าเว็บ</a> ห้ามแนบไฟล์เสียงที่มีข้อมูลส่วนบุคคล</p></section><section id="s9"><h2><b>9</b>รุ่นและสัญญาอนุญาต</h2><ul>
+<li>พัฒนาโปรแกรม: arthit.f (Arthit Fischer)</li>
+<li>โมเดลถอดเสียง: OpenThai2.1 ASR Edge โดย iApp Technology สัญญาอนุญาต OpenThai Community License 1.0 (ไฟล์ model/LICENSE) ใช้ฟรีสำหรับงานวิจัย การสอน และงานส่วนตัว องค์กรหรือหน่วยงานที่มีรายได้หรืองบประมาณเกิน 10 ล้านดอลลาร์สหรัฐต่อปี ต้องมี Enterprise License จาก iApp ก่อนใช้ในงานขององค์กร</li>
+<li>ส่วนอื่น: CustomTkinter (MIT), PyAV/FFmpeg (LGPL), ONNX Runtime (MIT), SentencePiece (Apache-2.0), python-docx (MIT), tkinterdnd2 (MIT)</li>
+</ul></section>
+
+<h2 id="more">โปรแกรมอื่นจาก Arunlab</h2>
+<div class="more"><div class="card"><h3>Arunlab จับคู่ข้อมูล</h3><p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p><div class="btns"><a href="../merge/">อ่านคู่มือ</a></div></div><div class="card"><h3>Arunlab OCR</h3><p>แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel พร้อมเครื่องมือ PDF</p><div class="btns"><a href="../ocr/">อ่านคู่มือ</a></div></div></div>
+
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app=Arunlab%20%E0%B8%96%E0%B8%AD%E0%B8%94%E0%B9%80%E0%B8%AA%E0%B8%B5%E0%B8%A2%E0%B8%87">แจ้งปัญหา / เสนอฟีเจอร์</a><br>
+โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
+</div>
+<a class="top" href="#">↑ บนสุด</a>
+<script>
+const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
+               ["_mac\\.dmg$", "Mac (ชิป M)", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
+const box = document.getElementById("dl"), PRE = box.dataset.pre, STEM = box.dataset.stem;
+fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
+  const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(PRE));
+  if (!r) return;
+  document.getElementById("ver").textContent = "รุ่น " + r.tag_name.slice(PRE.length);
+  const h = KINDS.map(([pat, label, main]) => {
+    const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
+    return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
+  }).join("");
+  if (h) box.innerHTML = h + box.dataset.extra;
+}).catch(() => {});
+</script>
+</body>
+</html>

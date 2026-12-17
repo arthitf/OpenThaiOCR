@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คู่มือ Arunlab OCR — ทำงานออฟไลน์ ข้อมูลไม่ออกจากเครื่อง</title>
+<meta name="description" content="แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel / PDF ค้นหาได้ พร้อมเครื่องมือ PDF ทำงานออฟไลน์ ฟรี Windows / Mac / Linux">
+<meta property="og:title" content="คู่มือ Arunlab OCR">
+<meta property="og:description" content="แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel / PDF ค้นหาได้ พร้อมเครื่องมือ PDF">
+<meta property="og:image" content="https://arthitf.github.io/arunlab/ocr/img/main.png">
+<meta property="og:url" content="https://arthitf.github.io/arunlab/ocr/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b3b3a;--mute:#5b7472;--teal:#0f766e;--bg:#f6fbfa;--line:#d7e9e6;--soft:#e6f4f1}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Prompt","Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px 18px 56px}
+img.cover{width:100%;height:auto;border-radius:14px;display:block}
+h1{font-size:28px;line-height:1.35;margin:22px 0 4px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+img.appicon{width:44px;height:44px;border-radius:10px}
+.lead{color:var(--mute);margin:0 0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns a{text-decoration:none;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:#fff}
+.btns a.main{background:var(--teal);border-color:var(--teal);color:#fff}
+.btns a:hover{border-color:var(--teal)}
+.ver{font-size:13px;color:var(--mute);font-weight:400;margin-left:6px}
+.small{font-size:13.5px;color:var(--mute);margin:10px 0 0}
+nav.toc{columns:2;column-gap:28px;font-size:14.5px}
+@media(max-width:640px){nav.toc{columns:1}h1{font-size:23px}}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:2px 0;break-inside:avoid}
+nav.toc a b{color:var(--mute);font-weight:500;margin-right:6px}
+nav.toc a:hover{color:var(--teal)}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 22px 14px;margin:16px 0}
+h2{font-size:21px;margin:16px 0 8px}
+h2 b{color:var(--teal);font-weight:600;margin-right:8px}
+h3{font-size:17px;margin:18px 0 6px}
+a{color:var(--teal)}
+code{font:14px ui-monospace,Consolas,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre{background:var(--ink);color:#e9f6f3;padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.55}
+pre code{background:none;padding:0;color:inherit}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+section img{max-width:100%;height:auto;display:block;margin:12px 0;border:1px solid var(--line);border-radius:10px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.more .card{margin:0}
+.more h3{margin:0 0 2px}
+.more p{margin:0 0 10px;color:var(--mute);font-size:14.5px}
+.top{position:fixed;right:16px;bottom:16px;background:var(--teal);color:#fff;text-decoration:none;border-radius:999px;padding:6px 12px;font-size:14px;opacity:.9}
+footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="small" style="margin:0 0 10px"><a href="../">← หน้าแรก Arunlab</a></p>
+
+<h1><img src="img/icon.png" alt="" class="appicon">คู่มือ Arunlab OCR<span class="ver" id="ver"></span></h1>
+<p class="lead">แปลง PDF และรูปสแกนเป็นข้อความภาษาไทย ส่งออก Word / Excel / PDF ค้นหาได้ พร้อมเครื่องมือ PDF · ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
+
+<div class="card" id="download">
+  <div class="btns" id="dl" data-pre="ocr-v" data-stem="ArunlabOCR" data-extra=''><a class="main" href="https://github.com/arthitf/arunlab/releases">ดาวน์โหลด</a></div>
+  <p class="small">Windows ใช้ตัวติดตั้ง (ถ้าขึ้น "Windows protected your PC" ให้กด More info แล้ว Run anyway) · Mac ครั้งแรกให้คลิกขวาที่โปรแกรมแล้วเลือก Open</p>
+</div>
+
+<div class="card"><nav class="toc"><a href="#s1"><b>1</b>ภาพรวมโปรแกรม</a><a href="#s2"><b>2</b>การติดตั้ง</a><a href="#s3"><b>3</b>หน้าจอหลัก</a><a href="#s4"><b>4</b>ขั้นตอนการใช้งาน</a><a href="#s5"><b>5</b>ชนิดไฟล์ผลลัพธ์</a><a href="#s6"><b>6</b>แท็บข้อความ และอ่านจากภาพหน้าจอ</a><a href="#s7"><b>7</b>ตาราง → Excel / Word</a><a href="#s8"><b>8</b>ตัดคำภาษาไทย</a><a href="#s9"><b>9</b>แก้ไข / เครื่องมือ PDF</a><a href="#s10"><b>10</b>ตั้งค่า</a><a href="#s11"><b>11</b>ข้อจำกัดและการแก้ปัญหา</a><a href="#s12"><b>12</b>รุ่นและสัญญาอนุญาต</a></nav></div>
+
+<section id="s1"><h2><b>1</b>ภาพรวมโปรแกรม</h2><p>Arunlab OCR แปลงเอกสารสแกน PDF และรูปภาพ เป็นข้อความภาษาไทยที่คัดลอก ค้นหา และแก้ไขได้ ทำงานในเครื่องทั้งหมด ไม่ต้องต่ออินเทอร์เน็ต ไม่ต้องมีการ์ดจอ เอกสารไม่ถูกส่งออกนอกเครื่อง</p>
+<p>เหมาะกับงานเช่น</p>
+<ul>
+<li>ทำ PDF สแกนให้ค้นหาคำได้ (กด Ctrl+F ในโปรแกรมอ่าน PDF แล้วเจอ)</li>
+<li>พิมพ์หนังสือราชการ ใบเสร็จ หรือรายงานเก่าขึ้นมาใหม่เป็น Word</li>
+<li>ดึงตารางในเอกสารสแกนไปเป็น Excel ที่รวมยอดได้</li>
+<li>อ่านข้อความจากภาพหน้าจอ PDF ที่ห้ามคัดลอก หรือรูปที่ได้รับทางไลน์</li>
+<li>ปิดบังข้อมูลส่วนบุคคลใน PDF ก่อนส่งต่อ</li>
+</ul>
+<p>ใช้โมเดลอ่านภาษาไทย OpenThai2.2 OCR ของ iApp Technology และอ่านอักษรละติน (อังกฤษ เยอรมัน ฝรั่งเศส ฯลฯ) ด้วย PP-OCRv6</p></section><section id="s2"><h2><b>2</b>การติดตั้ง</h2><p>ดาวน์โหลดได้จากหน้าเว็บ <a href="https://arthitf.github.io/arunlab/">arthitf.github.io/arunlab</a> ไม่ต้องติดตั้ง Python หรือโปรแกรมอื่นเพิ่ม</p>
+<table>
+<thead>
+<tr>
+<th>ระบบ</th>
+<th>ไฟล์</th>
+<th>วิธีติดตั้ง</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 10/11 64 บิต</td>
+<td>ArunlabOCR_Setup_v1.9.0.exe (ประมาณ 160 MB)</td>
+<td>ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล</td>
+</tr>
+<tr>
+<td>Windows (ไม่ติดตั้ง)</td>
+<td>ArunlabOCR_win.zip</td>
+<td>แตกไฟล์ทั้งโฟลเดอร์ แล้วเปิด ArunlabOCR.exe</td>
+</tr>
+<tr>
+<td>Mac ชิป M (M1–M4)</td>
+<td>ArunlabOCR_mac.dmg</td>
+<td>เปิดไฟล์แล้วลาก Arunlab OCR ไปที่ Applications</td>
+</tr>
+<tr>
+<td>Linux (Ubuntu 22.04+, Debian 12+, Fedora 36+)</td>
+<td>ArunlabOCR_linux_x64.tar.gz</td>
+<td>แตกไฟล์ แล้วรัน <code>bash ArunlabOCR/install.sh</code> (ไม่ต้อง sudo)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>ตัวติดตั้ง Windows เพิ่มไอคอนใน Start menu / Desktop และเมนูคลิกขวา "อ่านด้วย Arunlab OCR" ถอนการติดตั้งได้ที่ Settings &gt; Apps</li>
+<li>Windows อาจขึ้นหน้าจอ "Windows protected your PC" เพราะโปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล ให้กด More info &gt; Run anyway (เครื่องของหน่วยงานอาจต้องให้ IT อนุญาต)</li>
+<li>Mac ครั้งแรกให้คลิกขวาที่โปรแกรม &gt; Open &gt; Open ถ้ายังเปิดไม่ได้ ไปที่ System Settings &gt; Privacy &amp; Security &gt; Open Anyway</li>
+<li>Linux แนะนำติดตั้งเพิ่ม <code>sudo apt install fonts-thai-tlwg xclip</code> (ฟอนต์ไทย และใช้ปุ่มวางภาพหน้าจอ; Wayland ใช้ wl-clipboard แทน xclip) ถอนการติดตั้งด้วย <code>bash ~/.local/share/ArunlabOCR/uninstall.sh</code></li>
+<li>ติดตั้งรุ่นใหม่ทับรุ่นเดิมได้เลย ค่าที่ตั้งไว้ยังอยู่</li>
+<li>หน่วยความจำ: แต่ละ core ที่ใช้อ่านพร้อมกันใช้ RAM ประมาณ 450 MB เครื่อง RAM 8 GB แนะนำไม่เกิน 4 core</li>
+</ul></section><section id="s3"><h2><b>3</b>หน้าจอหลัก</h2><p>โปรแกรมมี 4 แท็บ: แปลงไฟล์ · ข้อความ · ตัดคำ · แก้ไข / เครื่องมือ PDF มุมขวาบนสลับธีม สว่าง / มืด / ตามระบบ ได้</p>
+<p><img loading="lazy" alt="แท็บแปลงไฟล์ของ Arunlab OCR ที่เพิ่มไฟล์ไว้ 3 ไฟล์" src="img/main.png" /></p>
+<table>
+<thead>
+<tr>
+<th>ส่วน</th>
+<th>ใช้ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. เลือกไฟล์</td>
+<td>เพิ่มไฟล์ เพิ่มทั้งโฟลเดอร์ หรือลากไฟล์มาวาง รองรับ PDF, JPG, PNG, TIFF หลายหน้า, BMP, WEBP จัดลำดับด้วย ▲ ขึ้น / ▼ ลง หรือ เรียงตามชื่อ ดับเบิลคลิกชื่อไฟล์เพื่อเปิดในหน้าแก้ไข</td>
+</tr>
+<tr>
+<td>2. บันทึกผลเป็นไฟล์</td>
+<td>เลือกชนิดไฟล์ผลลัพธ์ รวมทุกไฟล์เป็นไฟล์เดียว และที่เก็บไฟล์</td>
+</tr>
+<tr>
+<td>3. ตั้งค่า</td>
+<td>ความละเอียด จำนวน CPU ภาษาในเอกสาร และตัวเลือกการอ่าน</td>
+</tr>
+<tr>
+<td>ปุ่มเริ่มแปลง / หยุด</td>
+<td>เริ่มอ่านทุกไฟล์ในรายการ แถบด้านล่างบอกความคืบหน้า</td>
+</tr>
+<tr>
+<td>หน้าบันทึก</td>
+<td>บอกสิ่งที่โปรแกรมทำ จำนวนจุดที่แก้ช่องว่าง และบรรทัดที่ควรตรวจ</td>
+</tr>
+</tbody>
+</table></section><section id="s4"><h2><b>4</b>ขั้นตอนการใช้งาน</h2><ol>
+<li>เพิ่มไฟล์ หรือลากไฟล์มาวางในหน้าต่างโปรแกรม (ลากไปวางบนไอคอนโปรแกรมก็ได้)</li>
+<li>ติ๊กชนิดไฟล์ผลลัพธ์ที่ต้องการในหัวข้อ 2 ถ้าไม่ติ๊กเลย = อ่านอย่างเดียว ดูข้อความในแท็บ ข้อความ ไม่บันทึกไฟล์</li>
+<li>ตรวจภาษาในหัวข้อ 3 (ค่าเริ่มต้น ไทย (+อังกฤษ))</li>
+<li>กด เริ่มแปลง อ่านเสร็จแล้วโปรแกรมพาไปแท็บ ข้อความ</li>
+<li>กด เปิดโฟลเดอร์ผลลัพธ์ เพื่อดูไฟล์ที่ได้</li>
+</ol>
+<p>ผลลัพธ์อยู่ในโฟลเดอร์ OCR_output ข้างไฟล์ต้นฉบับ หรือโฟลเดอร์ที่เลือกเอง ไฟล์ชื่อซ้ำจากรอบก่อนจะถูกเขียนทับ ไฟล์ต้นฉบับไม่ถูกแก้</p></section><section id="s5"><h2><b>5</b>ชนิดไฟล์ผลลัพธ์</h2><table>
+<thead>
+<tr>
+<th>ตัวเลือก</th>
+<th>ได้ไฟล์</th>
+<th>ใช้ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PDF ค้นหาข้อความได้</td>
+<td>ชื่อไฟล์_ocr.pdf</td>
+<td>หน้าตาเหมือนต้นฉบับทุกอย่าง แต่ค้นหาและคัดลอกข้อความได้</td>
+</tr>
+<tr>
+<td>ข้อความ (.txt)</td>
+<td>ชื่อไฟล์.txt</td>
+<td>ข้อความล้วน แยกตามหน้า</td>
+</tr>
+<tr>
+<td>Word (.docx)</td>
+<td>ชื่อไฟล์.docx</td>
+<td>ฟอนต์ TH Sarabun New 16 กระดาษ A4 หน้าละ 1 หน้า ตั้งภาษาเป็นไทย Word จึงตัดบรรทัดและตรวจคำสะกดถูก</td>
+</tr>
+<tr>
+<td>ตาราง → Excel (.xlsx)</td>
+<td>ชื่อไฟล์_ตาราง.xlsx</td>
+<td>ตารางที่พบในเอกสาร ตัวเลขเป็นตัวเลขจริงรวมยอดได้ (ดูหัวข้อ 7)</td>
+</tr>
+</tbody>
+</table>
+<p>รวมทุกไฟล์เป็นไฟล์เดียว: เช่น ถ่ายรูปเอกสาร 10 ภาพ ได้ PDF / Word / txt ไฟล์เดียว 10 หน้า เรียงตามลำดับในรายการ (เรียงตามชื่อ จะเรียง ภาพ2 ก่อน ภาพ10 ให้ถูก) ใน PDF มีบุ๊กมาร์กชื่อไฟล์เดิมให้กระโดดไปได้ ตั้งชื่อไฟล์เองได้ในช่อง ชื่อไฟล์ (ว่าง = ตั้งให้อัตโนมัติ)</p></section><section id="s6"><h2><b>6</b>แท็บข้อความ และอ่านจากภาพหน้าจอ</h2><p><img loading="lazy" alt="แท็บข้อความ แสดงข้อความที่อ่านได้ บรรทัดที่ควรตรวจมีแถบสีเหลือง" src="img/text.png" /></p>
+<ul>
+<li>รายการด้านซ้ายคือไฟล์ที่อ่านแล้ว คลิกเพื่อดูข้อความของไฟล์นั้น</li>
+<li>แถบสีเหลือง = บรรทัดที่โมเดลมั่นใจต่ำกว่า 90% ควรตรวจกับต้นฉบับ</li>
+<li>แก้ข้อความในช่องได้เลย แล้วกด คัดลอกทั้งหมด หรือ บันทึกเป็น...</li>
+<li>ตารางคั่นช่องด้วย Tab คัดลอกไปวางใน Excel แล้วแยกช่องให้เอง</li>
+<li>แก้ไขไฟล์นี้ = เปิดไฟล์ต้นฉบับในแท็บแก้ไข / เครื่องมือ PDF</li>
+</ul>
+<p>อ่านจากภาพหน้าจอ (เร็วที่สุด)</p>
+<ol>
+<li>แคปหน้าจอส่วนที่ต้องการ Windows: Win+Shift+S · Mac: Cmd+Ctrl+Shift+4 · Linux: Shift+PrtSc แล้วเลือกคัดลอก</li>
+<li>กลับมาที่โปรแกรม กด Ctrl+V (Mac: Cmd+V) หรือปุ่ม วางภาพหน้าจอ</li>
+<li>ข้อความขึ้นในแท็บ ข้อความ และถูกคัดลอกให้อัตโนมัติ นำไปวางที่อื่นได้ทันที</li>
+</ol></section><section id="s7"><h2><b>7</b>ตาราง → Excel / Word</h2><p>ติ๊ก ตาราง → Excel (.xlsx) และ หาตาราง (เปิดไว้เป็นค่าเริ่มต้น) แล้วกดเริ่มแปลง</p>
+<ul>
+<li>ได้ไฟล์ ชื่อไฟล์_ตาราง.xlsx ตัวเลข เช่น 1,250.50 เป็นตัวเลขจริง รวมยอดได้ เลขบัตรหรือรหัสที่ขึ้นต้นด้วย 0 เก็บเป็นข้อความ ไม่ถูกตัดเลข 0</li>
+<li>Excel: รวมตารางในชีตเดียว (ติ๊กไว้เป็นค่าเริ่มต้น) ตารางที่หัวคอลัมน์เหมือนกันต่อกันเป็นชีตเดียว ตัดหัวตารางที่พิมพ์ซ้ำทุกหน้าออก ตารางที่หัวต่างกันขึ้นชีตใหม่ ทุกแถวมีคอลัมน์ ไฟล์ และ หน้า นำหน้า ใช้ตัวกรองได้ทันที ไม่ติ๊ก = 1 ตาราง 1 ชีต</li>
+<li>ไฟล์ Word จะมีตารางจริงแทนข้อความเรียงบรรทัด</li>
+</ul>
+<p>ทำงานดีกับตารางที่มีเส้นตาราง (ครบ หรือมีแต่เส้นแนวนอน) และ PDF ที่สร้างจากระบบหรือ Excel ตารางที่ไม่มีเส้นเลยจะได้เป็นข้อความเรียงบรรทัดแทน ควรตรวจตัวเลขก่อนใช้งานจริง</p></section><section id="s8"><h2><b>8</b>ตัดคำภาษาไทย</h2><p><img loading="lazy" alt="แท็บตัดคำ แสดงข้อความต้นฉบับและผลตัดคำคั่นด้วยเส้นตั้ง" src="img/ws.png" /></p>
+<p>ใช้ตัวตัดคำ OpenThai2.0 LATTE WordSeg ของ iApp ที่ฝังมากับโปรแกรม ทำงานออฟไลน์</p>
+<ul>
+<li>แก้ช่องว่างผิดกลางคำ (หัวข้อ 3 ตั้งค่า เปิดไว้เป็นค่าเริ่มต้น) เช่น "โรงพ ยาบาล" → "โรงพยาบาล" ลบเฉพาะช่องว่างที่ผ่ากลางคำในพจนานุกรม ไม่เปลี่ยนตัวอักษร ตัวเลข หรือเลขไทย</li>
+<li>แท็บ ตัดคำ: พิมพ์หรือวางข้อความ กด ใช้ข้อความจากแท็บ "ข้อความ" หรือเปิดไฟล์ .txt .docx .xlsx .csv แล้วกด ตัดคำ</li>
+<li>หน่วยคำ: คำประสม (ยาว) เช่น "การศึกษา" / คำ (มาตรฐาน) "การ|ศึกษา" / หน่วยย่อย "โรง|เรียน"</li>
+<li>นับคำ → Excel ได้ตารางความถี่คำ เรียงจากมากไปน้อย</li>
+<li>ไฟล์ Excel/CSV: เลือกคอลัมน์ แล้วกด ตัดคำทั้งคอลัมน์ ได้ไฟล์ใหม่ที่มีคอลัมน์ "(ตัดคำ)" ต่อท้ายคอลัมน์เดิม และชีต ความถี่คำ ไฟล์ต้นฉบับไม่ถูกแก้</li>
+</ul></section><section id="s9"><h2><b>9</b>แก้ไข / เครื่องมือ PDF</h2><p><img loading="lazy" alt="แท็บแก้ไข / เครื่องมือ PDF ขณะเปิดบันทึกข้อความ" src="img/edit.png" /></p>
+<p>เปิด PDF หรือรูปภาพ (หรือดับเบิลคลิกชื่อไฟล์ในแท็บแปลงไฟล์) แล้วเลือกเครื่องมือ</p>
+<table>
+<thead>
+<tr>
+<th>เครื่องมือ</th>
+<th>ใช้ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>มือ</td>
+<td>ลากเพื่อเลื่อนดูหน้า</td>
+</tr>
+<tr>
+<td>ลากดึงข้อความ</td>
+<td>ลากคลุมส่วนไหนก็ได้ ได้ข้อความและคัดลอกให้ทันที (ตารางวางใน Excel ได้)</td>
+</tr>
+<tr>
+<td>เลือก / ย้าย</td>
+<td>คลิกเลือก ลากย้าย ลากมุมขวาล่างปรับขนาด ดับเบิลคลิกแก้ข้อความ</td>
+</tr>
+<tr>
+<td>พิมพ์ข้อความ</td>
+<td>คลิกที่ว่างเพื่อพิมพ์ใหม่</td>
+</tr>
+<tr>
+<td>แก้ข้อความเดิม</td>
+<td>คลิกบรรทัดที่มีอยู่แล้วในเอกสาร แก้แล้วข้อความเดิมถูกลบและแทนที่</td>
+</tr>
+<tr>
+<td>กล่องขาวปิดทับ</td>
+<td>ทับให้มองไม่เห็นเท่านั้น ข้อมูลเดิมยังอยู่ในไฟล์</td>
+</tr>
+<tr>
+<td>ไฮไลต์</td>
+<td>ระบายสีเน้นข้อความ</td>
+</tr>
+<tr>
+<td>คาดดำ</td>
+<td>ลบข้อมูลใต้กล่องจริงตอนบันทึก ใช้กับข้อมูลที่ต้องปิดบัง</td>
+</tr>
+</tbody>
+</table>
+<p>เลือกข้อความที่วางไว้แล้วเปลี่ยนฟอนต์ ขนาด สีได้ทันที ปุ่มลูกศรขยับทีละนิด (Shift+ลูกศร = ทีละมาก) ฟอนต์ที่มีภาษาไทยขึ้นต้นด้วย "ไทย ·"</p>
+<p>เมนู เครื่องมือ PDF ▾ ทำกับเอกสารที่เปิดอยู่ แสดงผลให้ดูก่อน ไม่ชอบกด Ctrl+Z</p>
+<ul>
+<li>แทรกไฟล์ต่อท้าย (รวมไฟล์) · เก็บเฉพาะบางหน้า (เช่น 1-3, 5, 8-) · แยกทุกหน้า</li>
+<li>ใส่ลายน้ำ · ใส่เลขหน้า/หัว-ท้ายกระดาษ (เลขไทยได้ ข้ามหน้าปกได้) · บีบอัดขนาด</li>
+<li>หาข้อมูลส่วนบุคคล: เลขเฉพาะ 13 หลัก (ตรวจหลักตรวจสอบ) เบอร์โทร และคำที่กำหนดเอง แล้ววางกล่องคาดดำขอบแดงให้ตรวจ หน้าที่เป็นภาพสแกน ตำแหน่งเป็นการประมาณ ควรตรวจทุกกล่อง</li>
+</ul>
+<p>บันทึกเป็นไฟล์ใหม่เสมอ (ชื่อไฟล์_แก้ไข.pdf) ไฟล์ต้นฉบับไม่ถูกแก้</p></section><section id="s10"><h2><b>10</b>ตั้งค่า</h2><table>
+<thead>
+<tr>
+<th>ตัวเลือก</th>
+<th>คำอธิบาย</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ความละเอียด</td>
+<td>200 dpi พอสำหรับเอกสารทั่วไป ตัวหนังสือเล็กมาก (เช่น หมายเหตุท้ายตาราง) ใช้ 300</td>
+</tr>
+<tr>
+<td>ใช้ CPU</td>
+<td>จำนวนหน้าที่อ่านพร้อมกัน แต่ละ core ใช้ RAM ประมาณ 450 MB</td>
+</tr>
+<tr>
+<td>ภาษา</td>
+<td>ไทย (+อังกฤษ) ใช้โมเดลของ iApp (ค่าเริ่มต้น) · อักษรละติน สำหรับอังกฤษ เยอรมัน ฝรั่งเศส สเปน ฯลฯ อ่าน ä ö ü ß é ç ñ ได้ถูก เอกสารที่ปนสองภาษาในหน้าเดียวให้เลือกภาษาที่มีมากกว่า</td>
+</tr>
+<tr>
+<td>หาตาราง</td>
+<td>ทำตารางเป็นตารางจริงใน Word / Excel</td>
+</tr>
+<tr>
+<td>แก้ช่องว่างผิดกลางคำ</td>
+<td>ดูหัวข้อ 8</td>
+</tr>
+<tr>
+<td>แก้ภาพกระดาษงอ/เอียง</td>
+<td>สำหรับภาพถ่ายจากมือถือ ช้าลงประมาณ 3 เท่า ใช้กับไฟล์ภาพเท่านั้น (ปิดไว้เป็นค่าเริ่มต้น)</td>
+</tr>
+<tr>
+<td>PDF ที่มีข้อความอยู่แล้ว ใช้ข้อความเดิม</td>
+<td>PDF ที่สร้างจาก Word/Excel มีข้อความอยู่แล้ว ใช้ข้อความเดิมแม่นยำกว่า OCR ถ้าข้อความเดิมเป็นอักษรเพี้ยน โปรแกรมจะ OCR จากภาพแทนให้เอง</td>
+</tr>
+</tbody>
+</table></section><section id="s11"><h2><b>11</b>ข้อจำกัดและการแก้ปัญหา</h2><p>ข้อจำกัดของโมเดล</p>
+<ul>
+<li>อ่านตัวพิมพ์ไทยและอังกฤษได้ดี ลายมือเขียนอ่านได้ไม่ดี</li>
+<li>ตราประทับหรือตรายางจะถูกอ่านออกมาเป็นข้อความด้วย</li>
+<li>ฟอนต์ตกแต่งแปลก ๆ อาจอ่านผิด</li>
+<li>ควรตรวจทานบรรทัดที่มีแถบสีเหลือง และตัวเลขสำคัญก่อนใช้งานจริง</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>อาการ</th>
+<th>วิธีแก้</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows ขึ้น "Windows protected your PC"</td>
+<td>กด More info &gt; Run anyway</td>
+</tr>
+<tr>
+<td>ส่งโปรแกรมให้คนอื่นแล้วเปิดไม่ได้</td>
+<td>ส่งตัวติดตั้ง หรือ zip ทั้งโฟลเดอร์ ส่งไฟล์ .exe ไฟล์เดียวจะเปิดไม่ได้</td>
+</tr>
+<tr>
+<td>ตัวอักษรเล็กอ่านผิดมาก</td>
+<td>เพิ่มความละเอียดเป็น 300 dpi</td>
+</tr>
+<tr>
+<td>ภาพถ่ายเอียงหรือกระดาษงอ</td>
+<td>เปิด แก้ภาพกระดาษงอ/เอียง</td>
+</tr>
+<tr>
+<td>เครื่องช้าหรือค้างตอนอ่านหลายหน้า</td>
+<td>ลดจำนวน CPU</td>
+</tr>
+<tr>
+<td>ปุ่มวางภาพหน้าจอใช้ไม่ได้บน Linux</td>
+<td>ติดตั้ง xclip (หรือ wl-clipboard บน Wayland)</td>
+</tr>
+</tbody>
+</table>
+<p>แจ้งปัญหาหรือเสนอฟีเจอร์ได้ที่ <a href="https://arthitf.github.io/arunlab/feedback/">แบบฟอร์มบนหน้าเว็บ</a> ห้ามแนบไฟล์ที่มีข้อมูลส่วนบุคคล</p></section><section id="s12"><h2><b>12</b>รุ่นและสัญญาอนุญาต</h2><ul>
+<li>พัฒนาโปรแกรม: arthit.f (Arthit Fischer)</li>
+<li>โมเดล OCR: iApp Technology — OpenThai2.2 OCR Text v2.2.1 (Apache-2.0)</li>
+<li>อ่านอักษรละติน: PP-OCRv6 ผ่าน RapidOCR (Apache-2.0)</li>
+<li>แก้ภาพงอ: PaddlePaddle UVDoc (Apache-2.0) และ dewarp_mask ของ iApp (Apache-2.0)</li>
+<li>ตัวตัดคำ: OpenThai2.0 LATTE WordSeg Lite โดย iApp Technology และคณะผู้พัฒนา LATTE — โค้ด Apache-2.0 โมเดลและพจนานุกรม CC BY-SA 4.0</li>
+<li>ไลบรารี PDF: PyMuPDF (AGPL-3.0) ถ้าแจกโปรแกรมต่อ ให้แนบซอร์สโค้ดไปด้วย ซอร์สโค้ดอยู่ที่ <a href="https://github.com/arthitf/arunlab">github.com/arthitf/arunlab</a></li>
+</ul></section>
+
+<h2 id="more">โปรแกรมอื่นจาก Arunlab</h2>
+<div class="more"><div class="card"><h3>Arunlab จับคู่ข้อมูล</h3><p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p><div class="btns"><a href="../merge/">อ่านคู่มือ</a></div></div><div class="card"><h3>Arunlab ถอดเสียง</h3><p>ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / srt / vtt</p><div class="btns"><a href="../transcribe/">อ่านคู่มือ</a></div></div></div>
+
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app=Arunlab%20OCR">แจ้งปัญหา / เสนอฟีเจอร์</a><br>
+โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
+</div>
+<a class="top" href="#">↑ บนสุด</a>
+<script>
+const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
+               ["_mac\\.dmg$", "Mac (ชิป M)", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
+const box = document.getElementById("dl"), PRE = box.dataset.pre, STEM = box.dataset.stem;
+fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
+  const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(PRE));
+  if (!r) return;
+  document.getElementById("ver").textContent = "รุ่น " + r.tag_name.slice(PRE.length);
+  const h = KINDS.map(([pat, label, main]) => {
+    const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
+    return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
+  }).join("");
+  if (h) box.innerHTML = h + box.dataset.extra;
+}).catch(() => {});
+</script>
+</body>
+</html>
