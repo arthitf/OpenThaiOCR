@@ -375,7 +375,7 @@ const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้�
                ["_mac\\.dmg$", "Mac (ชิป M)", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
 const box = document.getElementById("dl"), PRE = box.dataset.pre, STEM = box.dataset.stem;
 fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
-  const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(PRE));
+  const r = list.filter(x => !x.draft && !x.prerelease && x.tag_name.startsWith(PRE)).sort((a, b) => b.tag_name.slice(PRE.length).localeCompare(a.tag_name.slice(PRE.length), undefined, {numeric: true}))[0];
   if (!r) return;
   document.getElementById("ver").textContent = "รุ่น " + r.tag_name.slice(PRE.length);
   const h = KINDS.map(([pat, label, main]) => {

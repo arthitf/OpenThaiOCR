@@ -75,12 +75,13 @@ a{color:var(--teal)}
 const REL = "https://github.com/arthitf/arunlab/releases";
 const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
                ["_mac\\.dmg$", "Mac", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
+const newest = (list, pre) => list.filter(x => !x.draft && !x.prerelease && x.tag_name.startsWith(pre)).sort((a, b) => b.tag_name.slice(pre.length).localeCompare(a.tag_name.slice(pre.length), undefined, {numeric: true}))[0];
 const cards = document.querySelectorAll(".app");
 const store = c => c.dataset.store ? `<a class="main" href="${c.dataset.store}">Microsoft Store (Windows)</a>` : "";
 cards.forEach(c => c.querySelector(".btns").innerHTML = store(c) + `<a class="${c.dataset.store ? "" : "main"}" href="${REL}">ดาวน์โหลด</a>`);
 fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
   cards.forEach(c => {
-    const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(c.dataset.pre));
+    const r = newest(list, c.dataset.pre);
     if (!r) return;
     c.querySelector(".ver").textContent = "รุ่น " + r.tag_name.slice(c.dataset.pre.length);
     const html = KINDS.map(([pat, label, main]) => {
