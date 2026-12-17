@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 
 APP = "Arunlab ถอดเสียง"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 IS_WIN, IS_MAC = sys.platform == "win32", sys.platform == "darwin"
 
 # สี (โหมดสว่าง, โหมดมืด)
@@ -76,6 +76,17 @@ class Item:
 
 
 def main():
+    if sys.platform == "win32":
+        # ตั้ง DPI aware ก่อนสร้างหน้าต่าง: จอ Scale 125%/150% ตัวหนังสือและภาพจะคม ไม่ถูก Windows ขยายจนเบลอ
+        # (CustomTkinter ตั้งให้เหมือนกันแต่หลังสร้างหน้าต่าง Tk ไปแล้ว)
+        import ctypes
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:  # noqa: BLE001
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except Exception:  # noqa: BLE001
+                pass
     import customtkinter as ctk
     try:
         from tkinterdnd2 import DND_FILES, TkinterDnD

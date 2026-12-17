@@ -2,7 +2,7 @@
 ; build.bat จะเรียกไฟล์นี้ให้อัตโนมัติถ้าเครื่องมี Inno Setup
 
 #define AppName "Arunlab OCR"
-#define AppVersion "1.9.0"
+#define AppVersion "1.9.1"
 #define AppPublisher "arthit.f"
 #define AppExe "ArunlabOCR.exe"
 

@@ -23,13 +23,16 @@ def main():
     import ocr_core
 
     APP = "Arunlab OCR"
-    VERSION = "1.9.0"
+    VERSION = "1.9.1"
     AUTHOR = "arthit.f"
     IS_MAC = sys.platform == "darwin"
     IS_LINUX = sys.platform.startswith("linux")
     MOD = "Command" if IS_MAC else "Control"
     MOD_TXT = "Cmd" if IS_MAC else "Ctrl"
     LOW_CONF = 0.90
+
+    import theme
+    theme.enable_hidpi()   # ต้องก่อนสร้างหน้าต่าง: จอ Scale 125%/150% ตัวหนังสือจะคมเหมือนโปรแกรมอื่น
 
     # ลากไฟล์มาวาง (ถ้ามีไลบรารี tkinterdnd2)
     try:
@@ -40,7 +43,6 @@ def main():
         root = tk.Tk()
         HAS_DND = False
 
-    import theme
     theme.prepare(root)
     UI_FONT = theme.fonts()["ui"]
     TEXT_FONT = theme.fonts()["text"]
@@ -56,8 +58,11 @@ def main():
             root.iconbitmap(default=str(_base / "assets" / "icon.ico"))
     except Exception:  # noqa: BLE001
         pass
-    root.geometry("1180x760")
-    root.minsize(960, 640)
+    _s = theme.ui_scale(root)
+    _w = min(int(1180 * _s), root.winfo_screenwidth() - 40)
+    _h = min(int(760 * _s), root.winfo_screenheight() - 80)
+    root.geometry(f"{_w}x{_h}")
+    root.minsize(min(int(960 * _s), _w), min(int(640 * _s), _h))
 
     files: list[Path] = []
     results: list[dict] = []          # [{"name", "path", "pages"}]

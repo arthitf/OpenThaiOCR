@@ -1,7 +1,7 @@
 ﻿; ตัวติดตั้ง Arunlab ถอดเสียง (Inno Setup 6) — build.py เรียกให้อัตโนมัติ
 
 #define AppName "Arunlab Transcribe"
-#define AppVersion "1.2.0"
+#define AppVersion "1.2.1"
 #define AppPublisher "arthit.f"
 #define AppExe "ArunlabTranscribe.exe"
 

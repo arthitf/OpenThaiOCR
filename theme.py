@@ -73,6 +73,33 @@ def system_is_dark() -> bool:
         return False
 
 
+def enable_hidpi():
+    """Windows: บอกระบบว่าโปรแกรมวาดหน้าจอตามความละเอียดจริงเอง (DPI aware)
+    ไม่อย่างนั้นจอที่ตั้ง Scale 125%/150% Windows จะขยายภาพหน้าต่างทั้งบาน ตัวหนังสือจะเบลอ
+    ต้องเรียกก่อนสร้างหน้าต่าง Tk"""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    for fn in (lambda: ctypes.windll.shcore.SetProcessDpiAwareness(2),   # per-monitor (Windows 8.1+)
+               lambda: ctypes.windll.shcore.SetProcessDpiAwareness(1),
+               lambda: ctypes.windll.user32.SetProcessDPIAware()):     # Windows Vista/7
+        try:
+            fn()
+            return
+        except Exception:  # noqa: BLE001
+            continue
+
+
+def ui_scale(root) -> float:
+    """อัตราขยายหน้าจอ (1.0 = 100%, 1.5 = 150%) ใช้ปรับขนาดที่กำหนดเป็นพิกเซล เช่น ขนาดหน้าต่าง ไอคอน"""
+    if sys.platform != "win32":
+        return 1.0
+    try:
+        return max(1.0, min(3.0, root.winfo_fpixels("1i") / 96.0))
+    except Exception:  # noqa: BLE001
+        return 1.0
+
+
 def ui_family(root) -> str:
     import tkinter.font as tkfont
     fams = set(tkfont.families(root))
@@ -292,7 +319,8 @@ def header(root, title: str, subtitle: str, icon_path: Path | None, on_mode=None
     try:
         if icon_path and icon_path.exists():
             from PIL import Image, ImageTk
-            im = Image.open(icon_path).convert("RGBA").resize((40, 40), Image.LANCZOS)
+            n = int(round(40 * ui_scale(root)))
+            im = Image.open(icon_path).convert("RGBA").resize((n, n), Image.LANCZOS)
             head._icon = ImageTk.PhotoImage(im)
             ttk.Label(head, image=head._icon, style="Head.TLabel").grid(row=0, column=0, rowspan=2, padx=(0, 12))
     except Exception:  # noqa: BLE001
