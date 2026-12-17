@@ -24,4 +24,4 @@
 ## โมเดลและเครดิต
 
 - โปรแกรม OCR ตัวตัดคำ และถอดเสียง ใช้โมเดลตระกูล OpenThai ของ iApp Technology ตามสัญญาอนุญาตของแต่ละโมเดล (ดูรายละเอียดใน README ของแต่ละโปรแกรม) "OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology — Arunlab ไม่ได้เป็นผลิตภัณฑ์ของ iApp
-- พัฒนาโดย arthit.f (Arthit Fischer) · แจ้งปัญหาที่ [Issues](https://github.com/arthitf/arunlab/issues) · [นโยบายความเป็นส่วนตัว](merge/PRIVACY.md)
+- พัฒนาโดย arthit.f (Arthit Fischer) · แจ้งปัญหาที่ [แบบฟอร์มบนเว็บ](https://arthitf.github.io/arunlab/feedback/) หรือ [Issues](https://github.com/arthitf/arunlab/issues) · [นโยบายความเป็นส่วนตัว](https://arthitf.github.io/arunlab/privacy/)

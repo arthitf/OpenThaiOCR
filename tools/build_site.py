@@ -159,7 +159,7 @@ def build(app):
 <h2 id="more">โปรแกรมอื่นจาก Arunlab</h2>
 <div class="more">{others}</div>
 
-<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/{REPO}">GitHub</a> · <a href="https://github.com/{REPO}/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app={quote(name)}">แจ้งปัญหา / เสนอฟีเจอร์</a> · <a href="../#support">สนับสนุนผู้พัฒนา</a><br>
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/{REPO}">GitHub</a> · <a href="../privacy/">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app={quote(name)}">แจ้งปัญหา / เสนอฟีเจอร์</a> · <a href="../#support">สนับสนุนผู้พัฒนา</a><br>
 โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
 </div>
 <a class="top" href="#">↑ บนสุด</a>
