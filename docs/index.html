@@ -31,6 +31,11 @@ p.lead{color:var(--mute);margin:0 0 22px}
 .note{font-size:13.5px;color:var(--mute);margin-top:18px}
 footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
 a{color:var(--teal)}
+.small{font-size:13.5px;color:#5b7472}
+.support{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.support img{width:170px;height:170px;border-radius:10px;border:1px solid #d7e9e6;background:#fff}
+.support .pp{font-size:22px;font-weight:600;letter-spacing:.5px}
+.support button{font:inherit;font-size:14px;padding:5px 14px;border-radius:999px;border:1px solid #d7e9e6;background:#fff;cursor:pointer;margin-left:8px}
 </style>
 </head>
 <body>
@@ -39,11 +44,11 @@ a{color:var(--teal)}
 <h1>Arunlab</h1>
 <p class="lead">โปรแกรมภาษาไทยสำหรับงานเอกสารและข้อมูล ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
 
-<div class="app" data-pre="merge-v" data-stem="ArunlabMerge">
+<div class="app" data-pre="merge-v" data-stem="ArunlabMerge" data-store="https://apps.microsoft.com/detail/9NL2BDWVLC0W">
   <h2>Arunlab จับคู่ข้อมูล<span class="ver"></span></h2>
   <p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p>
   <div class="btns"></div>
-  <div class="btns more"><a href="merge/">อ่านคู่มือการใช้งาน →</a><a href="https://apps.microsoft.com/detail/9NL2BDWVLC0W">Microsoft Store</a></div>
+  <div class="btns more"><a href="merge/">อ่านคู่มือการใช้งาน →</a></div>
 </div>
 <div class="app" data-pre="ocr-v" data-stem="ArunlabOCR">
   <h2>Arunlab OCR<span class="ver"></span></h2>
@@ -59,6 +64,18 @@ a{color:var(--teal)}
 </div>
 
 <p class="note">Windows อาจขึ้นหน้าจอ "Windows protected your PC" ให้กด More info แล้ว Run anyway · Mac ครั้งแรกให้คลิกขวาที่โปรแกรมแล้วเลือก Open · รุ่นเก่าทั้งหมดอยู่ที่ <a href="https://github.com/arthitf/arunlab/releases">Releases</a></p>
+<div class="card" id="support">
+  <h2 style="margin:0 0 6px;font-size:20px">สนับสนุนผู้พัฒนา</h2>
+  <p style="margin:0 0 12px">โปรแกรมทั้งหมดใช้ฟรี ถ้าช่วยงานคุณได้และอยากสนับสนุนให้พัฒนาต่อ โอนผ่านพร้อมเพย์ได้ จำนวนเท่าไรก็ได้ ขอบคุณครับ</p>
+  <div class="support">
+    <img src="img/promptpay.png" alt="QR พร้อมเพย์ 065-315-9296">
+    <div>
+      <div class="small">พร้อมเพย์ (PromptPay)</div>
+      <div class="pp">065-315-9296<button type="button" id="cp">คัดลอกเลข</button></div>
+      <div class="small">สแกน QR ด้วยแอปธนาคาร แล้วใส่จำนวนเงินเอง</div>
+    </div>
+  </div>
+</div>
 <footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="feedback/">แจ้งปัญหา / เสนอฟีเจอร์</a><br>
 โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
 </div>
@@ -67,7 +84,8 @@ const REL = "https://github.com/arthitf/arunlab/releases";
 const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
                ["_mac\\.dmg$", "Mac", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
 const cards = document.querySelectorAll(".app");
-cards.forEach(c => c.querySelector(".btns").innerHTML = `<a class="main" href="${REL}">ดาวน์โหลด</a>`);
+const store = c => c.dataset.store ? `<a class="main" href="${c.dataset.store}">Microsoft Store (Windows)</a>` : "";
+cards.forEach(c => c.querySelector(".btns").innerHTML = store(c) + `<a class="${c.dataset.store ? "" : "main"}" href="${REL}">ดาวน์โหลด</a>`);
 fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
   cards.forEach(c => {
     const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(c.dataset.pre));
@@ -75,11 +93,12 @@ fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(
     c.querySelector(".ver").textContent = "รุ่น " + r.tag_name.slice(c.dataset.pre.length);
     const html = KINDS.map(([pat, label, main]) => {
       const a = r.assets.find(x => new RegExp("^" + c.dataset.stem + pat).test(x.name));
-      return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
+      return a ? `<a class="${main && !c.dataset.store ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
     }).join("");
-    if (html) c.querySelector(".btns").innerHTML = html;
+    if (html) c.querySelector(".btns").innerHTML = store(c) + html;
   });
 }).catch(() => {});
 </script>
+<script>document.getElementById("cp").addEventListener("click",e=>{navigator.clipboard.writeText("0653159296").then(()=>{e.target.textContent="คัดลอกแล้ว"}).catch(()=>{})})</script>
 </body>
 </html>

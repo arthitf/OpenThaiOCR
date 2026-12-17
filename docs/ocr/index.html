@@ -366,7 +366,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
 <h2 id="more">โปรแกรมอื่นจาก Arunlab</h2>
 <div class="more"><div class="card"><h3>Arunlab จับคู่ข้อมูล</h3><p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p><div class="btns"><a href="../merge/">อ่านคู่มือ</a></div></div><div class="card"><h3>Arunlab ถอดเสียง</h3><p>ถอดเสียงภาษาไทยจากไฟล์เสียงและวิดีโอ เป็น Word / txt / srt / vtt</p><div class="btns"><a href="../transcribe/">อ่านคู่มือ</a></div></div></div>
 
-<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app=Arunlab%20OCR">แจ้งปัญหา / เสนอฟีเจอร์</a><br>
+<footer>พัฒนาโดย arthit.f (Arthit Fischer) · <a href="https://github.com/arthitf/arunlab">GitHub</a> · <a href="https://github.com/arthitf/arunlab/blob/main/merge/PRIVACY.md">นโยบายความเป็นส่วนตัว</a> · <a href="../feedback/?app=Arunlab%20OCR">แจ้งปัญหา / เสนอฟีเจอร์</a> · <a href="../#support">สนับสนุนผู้พัฒนา</a><br>
 โมเดล OCR / ตัดคำ / ถอดเสียง โดย iApp Technology ("OpenThai" เป็นเครื่องหมายการค้าของ iApp Technology)</footer>
 </div>
 <a class="top" href="#">↑ บนสุด</a>
@@ -382,7 +382,7 @@ fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(
     const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
     return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
   }).join("");
-  if (h) box.innerHTML = h + box.dataset.extra;
+  if (h) box.innerHTML = box.dataset.extra ? box.dataset.extra + h.replace(' class="main"', ' class=""') : h;
 }).catch(() => {});
 </script>
 </body>
