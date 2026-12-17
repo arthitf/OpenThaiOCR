@@ -1,4 +1,4 @@
-# คู่มือการใช้งาน Arunlab OCR รุ่น 1.9.0
+# คู่มือการใช้งาน Arunlab OCR รุ่น 1.9.1
 
 ฉบับวันที่ 16 ธันวาคม 2569 · พัฒนาโดย arthit.f
 
@@ -22,7 +22,7 @@ Arunlab OCR แปลงเอกสารสแกน PDF และรูปภ
 
 | ระบบ | ไฟล์ | วิธีติดตั้ง |
 | --- | --- | --- |
-| Windows 10/11 64 บิต | ArunlabOCR\_Setup\_v1.9.0.exe (ประมาณ 160 MB) | ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล |
+| Windows 10/11 64 บิต | ArunlabOCR\_Setup\_v1.9.1.exe (ประมาณ 160 MB) | ดับเบิลคลิก ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล |
 | Windows (ไม่ติดตั้ง) | ArunlabOCR\_win.zip | แตกไฟล์ทั้งโฟลเดอร์ แล้วเปิด ArunlabOCR.exe |
 | Mac ชิป M (M1–M4) | ArunlabOCR\_mac.dmg | เปิดไฟล์แล้วลาก Arunlab OCR ไปที่ Applications |
 | Linux (Ubuntu 22.04+, Debian 12+, Fedora 36+) | ArunlabOCR\_linux\_x64.tar.gz | แตกไฟล์ แล้วรัน `bash ArunlabOCR/install.sh` (ไม่ต้อง sudo) |
