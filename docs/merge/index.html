@@ -62,7 +62,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}
 <p class="lead">จับคู่และรวมข้อมูลจากไฟล์ Excel หรือ CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP · ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
 
 <div class="card" id="download">
-  <div class="btns" id="dl" data-pre="merge-v" data-stem="ArunlabMerge" data-extra='&lt;a href=&quot;https://apps.microsoft.com/detail/9NL2BDWVLC0W&quot;&gt;Microsoft Store (Windows)&lt;/a&gt;'><a class="main" href="https://apps.microsoft.com/detail/9NL2BDWVLC0W">Microsoft Store (Windows)</a><a href="https://github.com/arthitf/arunlab/releases">ดาวน์โหลดไฟล์ทุกระบบ</a></div>
+  <div class="btns" id="dl" data-pre="merge-v" data-stem="ArunlabMerge" data-extra='&lt;a class=&quot;main&quot; href=&quot;https://apps.microsoft.com/detail/9NL2BDWVLC0W&quot;&gt;Microsoft Store (Windows)&lt;/a&gt;'><a class="main" href="https://apps.microsoft.com/detail/9NL2BDWVLC0W">Microsoft Store (Windows)</a><a href="https://github.com/arthitf/arunlab/releases">ดาวน์โหลดไฟล์ทุกระบบ</a></div>
   <p class="small">Windows ติดตั้งจาก Microsoft Store ได้เลย หรือโหลดตัวติดตั้งเอง (ถ้าขึ้น "Windows protected your PC" ให้กด More info แล้ว Run anyway) · Mac ครั้งแรกให้คลิกขวาที่โปรแกรมแล้วเลือก Open</p>
 </div>
 
@@ -755,7 +755,7 @@ fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(
     const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
     return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
   }).join("");
-  if (h) box.innerHTML = h + box.dataset.extra;
+  if (h) box.innerHTML = box.dataset.extra ? box.dataset.extra + h.replace(' class="main"', ' class=""') : h;
 }).catch(() => {});
 </script>
 </body>

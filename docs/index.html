@@ -44,11 +44,11 @@ a{color:var(--teal)}
 <h1>Arunlab</h1>
 <p class="lead">โปรแกรมภาษาไทยสำหรับงานเอกสารและข้อมูล ฟรี ทำงานในเครื่อง ข้อมูลไม่ออกจากเครื่อง · Windows · Mac ชิป M · Linux</p>
 
-<div class="app" data-pre="merge-v" data-stem="ArunlabMerge">
+<div class="app" data-pre="merge-v" data-stem="ArunlabMerge" data-store="https://apps.microsoft.com/detail/9NL2BDWVLC0W">
   <h2>Arunlab จับคู่ข้อมูล<span class="ver"></span></h2>
   <p>จับคู่และรวมข้อมูล Excel / CSV สองไฟล์ ปรับ key ให้ตรงกันอัตโนมัติ ใช้แทน VLOOKUP</p>
   <div class="btns"></div>
-  <div class="btns more"><a href="merge/">อ่านคู่มือการใช้งาน →</a><a href="https://apps.microsoft.com/detail/9NL2BDWVLC0W">Microsoft Store</a></div>
+  <div class="btns more"><a href="merge/">อ่านคู่มือการใช้งาน →</a></div>
 </div>
 <div class="app" data-pre="ocr-v" data-stem="ArunlabOCR">
   <h2>Arunlab OCR<span class="ver"></span></h2>
@@ -84,7 +84,8 @@ const REL = "https://github.com/arthitf/arunlab/releases";
 const KINDS = [["_Setup_v[\\d.]+\\.exe$", "Windows ตัวติดตั้ง", true], ["_win\\.zip$", "Windows zip", false],
                ["_mac\\.dmg$", "Mac", false], ["_linux_x64\\.tar\\.gz$", "Linux", false]];
 const cards = document.querySelectorAll(".app");
-cards.forEach(c => c.querySelector(".btns").innerHTML = `<a class="main" href="${REL}">ดาวน์โหลด</a>`);
+const store = c => c.dataset.store ? `<a class="main" href="${c.dataset.store}">Microsoft Store (Windows)</a>` : "";
+cards.forEach(c => c.querySelector(".btns").innerHTML = store(c) + `<a class="${c.dataset.store ? "" : "main"}" href="${REL}">ดาวน์โหลด</a>`);
 fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(r => r.ok ? r.json() : []).then(list => {
   cards.forEach(c => {
     const r = list.find(x => !x.draft && !x.prerelease && x.tag_name.startsWith(c.dataset.pre));
@@ -92,9 +93,9 @@ fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(
     c.querySelector(".ver").textContent = "รุ่น " + r.tag_name.slice(c.dataset.pre.length);
     const html = KINDS.map(([pat, label, main]) => {
       const a = r.assets.find(x => new RegExp("^" + c.dataset.stem + pat).test(x.name));
-      return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
+      return a ? `<a class="${main && !c.dataset.store ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
     }).join("");
-    if (html) c.querySelector(".btns").innerHTML = html;
+    if (html) c.querySelector(".btns").innerHTML = store(c) + html;
   });
 }).catch(() => {});
 </script>

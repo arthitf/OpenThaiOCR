@@ -92,7 +92,7 @@ fetch("https://api.github.com/repos/REPO/releases?per_page=50").then(r => r.ok ?
     const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
     return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
   }).join("");
-  if (h) box.innerHTML = h + box.dataset.extra;
+  if (h) box.innerHTML = box.dataset.extra ? box.dataset.extra + h.replace(' class="main"', ' class=""') : h;
 }).catch(() => {});
 """.replace("REPO", REPO)
 
@@ -116,7 +116,7 @@ def build(app):
     slug, name = app["slug"], app["name"]
     url = f"https://arthitf.github.io/arunlab/{slug}/"
     rel = f"https://github.com/{REPO}/releases"
-    store = f'<a href="{STORE}">Microsoft Store (Windows)</a>' if app["store"] else ""
+    store = f'<a class="main" href="{STORE}">Microsoft Store (Windows)</a>' if app["store"] else ""
     first = (f'<a class="main" href="{STORE}">Microsoft Store (Windows)</a><a href="{rel}">ดาวน์โหลดไฟล์ทุกระบบ</a>'
              if app["store"] else f'<a class="main" href="{rel}">ดาวน์โหลด</a>')
     note = ("Windows ติดตั้งจาก Microsoft Store ได้เลย หรือโหลดตัวติดตั้งเอง" if app["store"] else "Windows ใช้ตัวติดตั้ง")

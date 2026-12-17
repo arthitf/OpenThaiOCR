@@ -382,7 +382,7 @@ fetch("https://api.github.com/repos/arthitf/arunlab/releases?per_page=50").then(
     const a = r.assets.find(x => new RegExp("^" + STEM + pat).test(x.name));
     return a ? `<a class="${main ? "main" : ""}" href="${a.browser_download_url}">${label} · ${(a.size / 1048576).toFixed(0)} MB</a>` : "";
   }).join("");
-  if (h) box.innerHTML = h + box.dataset.extra;
+  if (h) box.innerHTML = box.dataset.extra ? box.dataset.extra + h.replace(' class="main"', ' class=""') : h;
 }).catch(() => {});
 </script>
 </body>
