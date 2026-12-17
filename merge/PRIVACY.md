@@ -7,7 +7,8 @@
 - โปรแกรมไม่เชื่อมต่ออินเทอร์เน็ตเพื่อประมวลผลข้อมูล
 - ค่าที่ผู้ใช้ตั้งไว้ (ธีม ขนาดหน้าต่าง รายการไฟล์ล่าสุด แม่แบบ) เก็บไว้ในเครื่องของผู้ใช้เท่านั้น
 - รหัสผ่านและรหัสลับที่ใช้ปกป้องข้อมูลไม่ถูกบันทึกที่ใดเลย
-- ติดต่อหรือแจ้งปัญหา: https://github.com/arthitf/arunlab/issues
+- ฉบับหน้าเว็บ (ครอบคลุมทั้ง 3 โปรแกรม): https://arthitf.github.io/arunlab/privacy/
+- ติดต่อหรือแจ้งปัญหา: https://arthitf.github.io/arunlab/feedback/ หรือ https://github.com/arthitf/arunlab/issues
 
 ## Privacy Policy (English)
 
